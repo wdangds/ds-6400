@@ -1,0 +1,2576 @@
+---
+title: "Regularized Regression for Categorical Data"
+jupyter: ds-6400
+tags: 
+  - regularization 
+  - categorical 
+  - regression 
+---
+
+We have talked a lot about the regularization in regression as a way to control the magnitude of coefficients, reduce estimation variance, and even select relevant predictors. For categorical data, however, the structure of the regression problem introduces additional challenges in terms of model interpretation and variable selection: even when a categorical predictor is relevant, do all of its categories need to be distinguished?
+
+Consider household food expenditure as a response and family status as a categorical predictor. A conventional regression model assigns a separate coefficient to each family-status category. Yet two categories, such as married individuals with children and unmarried couples with children, may have very similar effects after adjusting for household size and income.
+
+## Regression Models with Categorical Predictors 
+
+### Why categorical predictors create a high-dimensional problem 
+
+Suppose the response $Y$ depends on $p$ categorical predictors $C_1, \ldots, C_p$. Let 
+
+$$
+C_j \in \{0, 1\ldots, k_j\}
+$$
+
+represent a categorical variable with $k_j$ + 1 possible levels. For a GLM, we specify the conditional mean through 
+
+$$
+\mu = \E[Y\mid x] = h(\eta) \quad \text{or} \quad g(\mu) = \eta
+$$
+
+where $h$ is the response function and $g=h^{-1}$ is the link function. The conditional response distribution belongs to an exponential family. 
+
+Categorical predictors are represented by indicator variables, 
+
+$$
+x_{jr} = \mathbf{I}(C_j = r) = \begin{cases}1, & \text{if } C_j = r \\ 0, & \text{otherwise} \end{cases}
+$$
+
+The linear predictor then takes the form 
+
+$$
+\eta = \alpha + \sum_{j=1}^p \sum_{r=0}^{k_j} \beta_{jr} x_{jr}
+$${#eq-linear-predictor}
+
+Here, $\alpha$ is the overall intercept and $\beta_{ij}$ represents the contribution of category $r$ of predictor $C_j$. 
+
+> __Identifiability__
+
+We cannot estimate an intercept and an unrestricted coefficient for every category simultaneously. To see why, consider one categorical predictor with three levels:
+
+$$
+\eta = \alpha + \beta_0\mathbf I(C=0) + \beta_1\mathbf I(C=1) + \beta_2\mathbf I(C=2)
+$$
+
+Because 
+
+$$
+\mathbf{I}(C=0) + \mathbf{I}(C=1) + \mathbf{I}(C=2) = 1
+$$
+
+adding a constant $c$ to the intercept and substracting $c$ from all three coefficients leaves every prediction unchanged. Consequently, the parameters are not uniquely identifiable. 
+
+One solution is to choose category 0 as the reference category and impose 
+
+$$
+\beta_{j0} = 0, \quad j = 1, \ldots, p
+$$
+
+@eq-linear-predictor becomes 
+
+$$
+\eta = \alpha + \sum_{j=1}^p \sum_{r=1}^{k_j} \beta_{jr} x_{jr} = \alpha + \sum_{j=1}^p x_j^\top \beta_j 
+$${#eq-linear-predictor-1}
+
+The coefficient vector $\beta_j = (\beta_{j1}, \ldots, \beta_{jk_j})$ contains the effect of the nonreference categories relative to category 0. Each categorical predictor contributes $k_j$ free coefficients. Therefore, the number of regression parameters contributed by the categorical predictors is 
+
+$$
+\sum_{j=1}^p k_j 
+$$
+
+Even when $p$ is relatively small, this sum can be large. For example, 20 categories predictors, each with 10 categories, contribute 20(10-1) = 180 dummy coefficients before accounting for interactions. This is why categorical regression can encounter unstable estimates and overfitting even when the numner of original predictor is moderate.
+
+The matrix representation is 
+
+$$
+\boldsymbol \eta = \boldsymbol \alpha + \sum_{j=1}^p X_j \beta_j
+$$
+
+where $X_j$ is the $n\times k_j$ design matrix associated with the $j$th categorical predictor. Additional continuous predictors can be incorporated through a term $z^\top \gamma$, giving 
+
+$$
+\eta = \alpha + \sum_{j=1}^p x_j^\top \beta_j + z^\top \gamma 
+$$
+
+For a normal linear regression model, this reduces to 
+
+$$
+Y = \alpha + \sum_{j=1}^p x_j^\top \beta_j + \epsilon, \quad \epsilon \sim \mathcal N(0, \sigma^2)
+$$
+
+::: {#exm-simulate-category-regression}
+
+Suppose we have $p$ = 8 categorical predictors, each with $L$ levels. Then the number of dummy coefficients is 
+
+$$
+d = p(L-1)
+$$
+
+We generate observations under the model 
+
+$$
+Y_i = \epsilon_i, \quad \epsilon_i \overset{iid}{\sim}\mathcal N (0, 1)
+$$
+
+```{python}
+#| code-fold: true
+#| code-summary: "View Python code"
+import numpy as np
+import matplotlib.pyplot as plt
+
+rng = np.random.default_rng(42)
+
+n_train = 150
+n_test = 1000
+p = 8
+
+levels = np.array([2, 4, 6, 8, 12, 16, 20, 32])
+dimensions = p * (levels - 1)
+
+def make_design(C, n_levels):
+    """Reference-category encoding: category 0 is omitted."""
+    n, p = C.shape
+    X = np.zeros((n, p * (n_levels - 1)))
+
+    for j in range(p):
+        for r in range(1, n_levels):
+            X[:, j * (n_levels - 1) + r - 1] = (C[:, j] == r)
+
+    return np.column_stack([np.ones(n), X])
+
+
+train_rmse = []
+test_rmse = []
+
+for L in levels:
+    C_train = rng.integers(0, L, size=(n_train, p))
+    C_test = rng.integers(0, L, size=(n_test, p))
+
+    X_train = make_design(C_train, L)
+    X_test = make_design(C_test, L)
+
+    y_train = rng.normal(0, 1, n_train)
+    y_test = rng.normal(0, 1, n_test)
+
+    # Ordinary least squares (minimum-norm solution
+    # when coefficients are not uniquely identifiable)
+    beta = np.linalg.lstsq(X_train, y_train, rcond=None)[0]
+
+    train_rmse.append(
+        np.sqrt(np.mean((y_train - X_train @ beta)**2))
+    )
+    test_rmse.append(
+        np.sqrt(np.mean((y_test - X_test @ beta)**2))
+    )
+```
+
+
+```{python}
+#| code-fold: true
+#| code-summary: "View Python code"
+
+fig, axes = plt.subplots(3, 1, figsize=(10, 13))
+
+# Panel 1: number of coefficients
+axes[0].plot(levels, dimensions, "o-", linewidth=2)
+axes[0].axhline(
+    n_train, color="red", linestyle="--",
+    label=f"n = {n_train}"
+)
+axes[0].set(
+    xlabel="Number of levels per predictor",
+    ylabel="Number of dummy coefficients",
+    title="(a) Growth in dimensionality"
+)
+axes[0].legend()
+
+# Panel 2: training vs testing error
+axes[1].plot(
+    dimensions, train_rmse, "o-", linewidth=2,
+    label="Training RMSE"
+)
+axes[1].plot(
+    dimensions, test_rmse, "s-", linewidth=2,
+    label="Test RMSE"
+)
+axes[1].axvline(
+    n_train, color="red", linestyle="--",
+    alpha=0.7, label="d = n"
+)
+axes[1].axhline(
+    1, color="gray", linestyle=":",
+    label="Noise standard deviation"
+)
+axes[1].set(
+    xlabel="Number of dummy coefficients",
+    ylabel="RMSE",
+    title="(b) Overfitting with many categories"
+)
+axes[1].legend()
+
+# Panel 3: observations per category
+axes[2].plot(
+    levels, n_train / levels, "o-",
+    linewidth=2
+)
+axes[2].set(
+    xlabel="Number of levels per predictor",
+    ylabel="Expected observations per level",
+    title="(c) Category-level sparsity"
+)
+
+for ax in axes:
+    ax.grid(alpha=0.25)
+
+plt.tight_layout()
+plt.show()
+```
+
+With eight categorical predictors, two levels per predictor require only dummy coefficients, but 32 levels require 8(32-1) = 248 coefficients. The model then eventually contains more coefficients than observations. 
+
+Because $Y$ is independent of every predictor, the optimal regressio nfunction is simply $\E[Y\mid c_1, \ldots, C_p]=0$. As we add dumy coefficients, the model can fit more of the random fluctuations in the training data. Training RMSE consequently decreases, while test RMSE will generally be worse and can become unstable. 
+
+```{python}
+#| code-fold: true 
+#| code-summary: "View python code"
+fig, axes = plt.subplots(1, 2, figsize=(12, 4))
+
+for ax, L in zip(axes, [4, 32]):
+    C = rng.integers(0, L, size=(40, p))
+    X = make_design(C, L)[:, 1:]  # Exclude intercept
+
+    ax.spy(X, markersize=2, color="black")
+    ax.set_title(
+        f"{p} predictors, {L} levels\n"
+        f"X shape: {X.shape}"
+    )
+    ax.set_xlabel("Dummy coefficients")
+    ax.set_ylabel("Observations")
+
+plt.tight_layout()
+plt.show()
+```
+:::
+
+###  Variable selection and category fusion are different problems 
+
+Suppose family status has five categories, including the reference category, and the estimated effects are 
+
+$$
+\hat \beta = (0, 0, 2, 2, 5)
+$$
+
+The values can be interpreted as differences from the reference category in the conditional mean response, holding other predictors fixed. Although the variable has five categories, it produces only three distinct effects.
+
+
+```{=html}
+<div style="max-width: 620px; margin: 1rem auto; font-family: Arial, sans-serif;">
+
+  <svg viewBox="0 0 620 255"
+       xmlns="http://www.w3.org/2000/svg"
+       style="width: 100%; height: auto; display: block;">
+
+
+    <!-- Category boxes -->
+    <g fill="#f0f0f0" stroke="#c7c7c7" stroke-width="1.5">
+      <rect x="30"  y="38" width="80" height="54" rx="12"/>
+      <rect x="150" y="38" width="80" height="54" rx="12"/>
+      <rect x="270" y="38" width="80" height="54" rx="12"/>
+      <rect x="390" y="38" width="80" height="54" rx="12"/>
+      <rect x="510" y="38" width="80" height="54" rx="12"/>
+    </g>
+
+    <!-- Category labels -->
+    <g font-size="16" fill="#111" text-anchor="middle"
+       dominant-baseline="middle">
+      <text x="70"  y="65">C=0</text>
+      <text x="190" y="65">C=1</text>
+      <text x="310" y="65">C=2</text>
+      <text x="430" y="65">C=3</text>
+      <text x="550" y="65">C=4</text>
+    </g>
+
+    <!-- Down arrows -->
+    <g stroke="#aaa" stroke-width="2" fill="none"
+       stroke-linecap="round" stroke-linejoin="round">
+      <path d="M70 92 V130 m-5 -6 l5 6 5 -6"/>
+      <path d="M190 92 V130 m-5 -6 l5 6 5 -6"/>
+      <path d="M310 92 V130 m-5 -6 l5 6 5 -6"/>
+      <path d="M430 92 V130 m-5 -6 l5 6 5 -6"/>
+      <path d="M550 92 V130 m-5 -6 l5 6 5 -6"/>
+    </g>
+
+    <!-- Grouped effect boxes -->
+    <rect x="25" y="135" width="220" height="62" rx="12"
+          fill="#deebf0" stroke="#167fac" stroke-width="1.5"/>
+
+    <rect x="265" y="135" width="220" height="62" rx="12"
+          fill="#e1eeea" stroke="#009b7b" stroke-width="1.5"/>
+
+    <rect x="505" y="135" width="100" height="62" rx="12"
+          fill="#eee8df" stroke="#b47b12" stroke-width="1.5"/>
+
+    <!-- Effect labels -->
+    <g font-size="16" fill="#111" text-anchor="middle"
+       dominant-baseline="middle">
+      <text x="135" y="166">Effect = 0</text>
+      <text x="375" y="166">Effect = 2</text>
+      <text x="555" y="166">5</text>
+    </g>
+
+    <!-- Caption -->
+    <text x="10" y="224" font-size="12" fill="#666">
+      <tspan x="10" dy="0">Illustrative grouping: categories 0 and 1 share one effect;</tspan>
+      <tspan x="10" dy="16">categories 2 and 3 share another; category 4 remains distinct.</tspan>
+    </text>
+  </svg>
+
+</div>
+```
+
+The variable is still relevant because its categories do not all have the same effect. However, estimating five unrelated category means is unnecessary if some are equal. This leads to two different mathematical conditions. 
+
+__Variable selection__ occurs when $\beta_j=0$. Under the reference-category constraint, this means every category of $C_k$ has the same effect on the conditional mean. The predictor can therefore be removed. 
+
+__Category fusion__ occurs when $\beta_{jr}= \beta_{js}$ for some distinct categories $r$ and $s$. The predictor remains in the model, but its category structure becomes simpler. 
+
+In the example, $\beta_0=\beta_1$ and $\beta_2=\beta_3,$ so the five categories are fused into three distinct effects.
+
+### Penalized likelihood as constrained estimation 
+
+Let $\ell(\beta)$ denote the log-likelihood of the regression model. The general penalized likelihood formulation is 
+
+$$
+\hat \beta_{\lambda} = \arg\max_\beta \{\ell(\beta) - J_\lambda(\beta) \},
+$$
+
+where $J_\lambda(\beta)$ detremines the structure we wish to encourage. Usually, 
+
+$$
+J_\lambda(\beta) = \lambda J(\beta), \quad \lambda \geq 0
+$$
+
+The equivalent minimization problem is 
+
+$$
+\hat{\lambda} = \arg\min_{\beta} \{-\ell(\beta) + \lambda J(\beta)\}.
+$$
+
+For Gaussian linear regression, after an appropriate rescaling of $\lambda$, we can work with 
+
+$$
+\hat \beta_{\lambda} = \arg\min_\beta \left\{\frac{1}{2n} \| y-X\beta\|_2^2 + \lambda J(\beta)\right\}
+$$
+
+Different penalties correspond to different assumptions about which coefficient patterns should be simple. For example, we have talked about [ridge regression](09.qmd) and [lasso regression](10.qmd). For categorical regression, a more useful penalty often acts on groups of coefficients or their differences. 
+
+## Variable Slection and Smoothing of Categorical Effects 
+
+### Smoothing ordinal categorical predictors 
+
+When the levels of a categorical variable are ordered, we have additional structural information that would be lost by treating those categories as unrelated nominal values. 
+
+Suppose an ordinal predictor $C_j$ has levels $0, \ldots, k_j$. A plausible assumption is that neighboring categories have similar effects: 
+
+$$
+\beta_{jr} \approx \beta_{j, r-1}. 
+$$
+
+Instead of shrinking each coefficient independently toward zero, we may penalize the differences between consecutive coefficients. 
+
+The quadratic adjacent-difference penalty is 
+
+$$
+J(\beta) = \sum_{j=1}^p  \sum_{r=1}^{k_j} (\beta_{jr} - \beta_{j, r-1})^2.
+$$
+
+Recall that $\beta_{j0} = 0$. The penalty disourages large jumps between consecutive categories without assuming a linear relationship between the category number and the response. 
+
+> __Matrix representation__
+
+Define $D_j$ as the matrix that calculates adjacent differences. For an ordinal predictor with four levels 0, 1, 2, 3, 
+
+$$
+\beta_j = \begin{pmatrix}\beta_{j1} \\ \beta_{j2} \\ \beta_{j3}\end{pmatrix},\quad  D_j = \begin{pmatrix} 1 & 0 & 0  \\ -1 & 1 & 0 \\ 0 & -1 & 1\end{pmatrix} 
+$$
+
+Then 
+
+$$
+D_j \beta_j = \begin{pmatrix}\beta_{j1} - \beta_{j0} \\ \beta_{j2} - \beta_{j1} \\ \beta_{j3} - \beta_{j2}\end{pmatrix}
+$$
+
+Consequently, 
+
+$$
+\sum_{r=1}^{k_j}(\beta_{jr} - \beta_{j, r-1})^2 = \|D_j \beta_j\|_2^2
+$$
+
+Using $\Omega_j = D_j^\top D_j$, we obtain the quadratic form
+
+$$
+J(\beta) = \sum_{j=1}^p \beta_j^\top \Omega_j \beta_j
+$$
+
+This is a generalized ridge penalty. It penalizes directions in coefficient space that correspond to large successive changes, rather than necessarily penalizing coefficients uniformly. For a single coefficient block, the penalized least-squares problem is 
+
+$$
+\hat \beta_j = \arg\min_{\beta_j} = \left\{\frac{1}{2} \|y - X_j \beta_j \|_2^2 +\lambda \beta_j^\top D_j^\top D_j \beta_j \right\}
+$$
+
+Differentiating gives 
+
+$$
+-X_j^\top (y - X_j \beta_j ) + 2\lambda D_j^\top D_j \beta_j = 0. 
+$$
+
+Therefore, when the inverse exists, 
+
+$$
+\hat \beta_j = (X_j^\top X_j + 2\lambda D_j^\top D_j)
+^{-1} X_j^\top y
+$$
+
+This is the analogue of the ridge estimator, but with a structured penalty matrix. The same construction can be extended to higher-order differences. For example, the second-order difference is 
+
+$$
+\Delta^2 \beta_{jr} = \beta_{jr} - 2\beta_{j, r-1} + \beta_{j, r-2}
+$$
+
+Penalizing $\sum_r(\Delta^2\beta_{jr})^2$ encourages the first differences to remain approximately constant, which favors approximately linear effects over the ordered categories. 
+
+::: {#exm-smoothing-ordinal-categorical-predictors}
+
+Suppose we have an ordinal categorical predictor $C\in \{0, 1, 2, 3\}$. For example, $C$ might represent increasing levels of fertilizer application. Assume the observed responses are:
+
+| Category $C$ | Observed response $y$ |
+| --- | --- | 
+| 0 | 0 |
+| 1 | 1 | 
+| 2 | 2 |
+| 3 | 4 |
+
+To simplify the calculations, suppose each category has one observation, and the baseline response at $C=0$ is fixed at zero. Our regression model is 
+
+$$
+y_i = \beta_1 \mathbf I(C_i=1) +\beta_2 \mathbf I(C_i = 2) + \beta_3 \mathbf I(C_i = 3) + \epsilon_i 
+$$
+
+Here, $\beta_0 = 0$, and the design matrix is 
+
+$$
+X = \begin{pmatrix}0 & 0 & 0 \\ 1 & 0 & 0 \\ 0 & 1 & 0 \\ 0 & 1 & 0 \end{pmatrix}, \quad y = \begin{pmatrix}0 \\ 1 \\ 2 \\4 \end{pmatrix}
+$$
+
+Without regularization, minimizing the squared error gives 
+
+$$
+\hat \beta_{\mathrm{OLS}} = (1, 2, 4)^\top  
+$$
+
+Therefore, our estimated category effects are $(0, 1, 2, 4)$. 
+
+![](figs/Unpenalized%20category%20effects.png)
+
+The effect increases gradually for the first two transitions, but the final transition is larger. 
+
+> What if we believe that neighboring categories should have similar effects, so this last jump may be unnecessarily large?
+
+Instead of directly penalizing the coefficients themselves, consider
+
+$$
+J(\beta) = (\beta_1 - \beta_0)^2 + (\beta_2 - \beta_1)^2 + (\beta_3 - \beta_2)^2. 
+$$
+
+Because $\beta_0=0$, this becomes 
+
+$$
+J(\beta) = \beta_1^2 + (\beta_2 - \beta_1)^2 + (\beta_3 - \beta_2)^2. 
+$$
+
+For the unpenalized estimate $(1, 2, 4)$, 
+
+$$
+J(\hat \beta_{\text{OLS}}) = 1^2 + 1^2 + 2^2 = 6. 
+$$
+
+Consider instead the candidate coefficients 
+
+$$
+\tilde \beta = (1, 2, 3)^\top 
+$$
+
+Their adjacent differences are all equal to one 
+
+$$
+J(\tilde \beta) = 1^2 + 1^2 + 1^2 = 3
+$$
+
+So this alternative has a smaller smoothing penalty. However, it no longer fits the last observation exactly. We must trade off goodness of fit against smoothness. 
+
+Recall our objective is 
+
+$$
+\hat \beta = \arg \min_\beta \left\{\frac{1}{2}\| y-X\beta\|_2^2 + \lambda J(\beta) \right\}
+$$
+
+Substituting our observations, and let $\lambda=1/2$, gives 
+
+$$
+L(\beta) = \frac{1}{2}[(\beta_1-1)^2 + (\beta_2-2)^2 + (\beta_3- 4)^2] + \frac{1}{2}[\beta_1^2 + (\beta_2-\beta_1)^2 + (\beta_3-\beta_2)^2]. 
+$$
+
+Compare the objective values for our two candidate solutions. For $\beta=(1, 2, 4)$, 
+
+$$
+L(1, 2, 4) = \underbrace{0}_{\text{squared-error term}} + \underbrace{\frac{1}{2}(6)}_{\text{penalty}} = 3. 
+$$
+
+For $\beta=(1,2,3)$, 
+
+$$
+L(1, 2, 3) = \underbrace{\frac{1}{2}(1)}_{\text{squared-error term}} + \underbrace{\frac{1}{2}(3)}_{\text{penalty}} = 2. 
+$$
+
+Thus, even though $(1,2,3)$ does not fit the observations perfectly, it achieves a lower penalized objective. 
+
+But is it actually the optimal solution? We can establish that using the matrix representation. 
+
+We want a matrix that transforms the coefficients into their consecutive differences 
+
+$$
+D\beta = \begin{pmatrix}\beta_1 - \beta_0\\ \beta_2 - \beta_1 \\ \beta_3 - \beta_2 \end{pmatrix} =\beta_1 \begin{pmatrix}1\\-1\\0\end{pmatrix} + \beta_2 \begin{pmatrix}0\\1\\-1\end{pmatrix} + \beta_3 \begin{pmatrix}0 \\ 0 \\ 1 \end{pmatrix}
+$$
+
+Therefore, 
+
+$$
+D = \begin{pmatrix}
+1 & 0 & 0 \\ 
+-1 & 1 & 0 \\ 
+0 & -1 & 1 
+\end{pmatrix}
+$$
+
+Now, since $J(\beta) = \|D\beta \|_2^2 = \beta^\top D^\top D\beta$ (the quadratic difference penalty), we have 
+
+$$
+D^\top D = \begin{pmatrix}2 & -1 & 0 \\ -1 & 2 & -1 \\ 0 & -1 & 1\end{pmatrix}
+$$
+
+Notice the off-diagonal entries -1. They arise because the penalty couples neighboring coefficients. This is the main difference from ordinary ridge, which has a diagonal penalty matrix. 
+
+Recall the general expression 
+
+$$
+\hat \beta = (X^\top X + 2\lambda D^\top D)^{-1} X^\top y
+$$
+
+Taking $\lambda = 1/2$, the normal equations become 
+
+$$
+(\underbrace{I_3}_{X^\top X} + D^\top D)\hat \beta =\begin{pmatrix}3 & -1 & 0 \\ -1 & 3 & -1 \\ 0 & -1 & 2 \end{pmatrix}  \begin{pmatrix} \hat \beta_1 \\ \hat \beta_2 \\ \hat \beta_3 \end{pmatrix}=\begin{pmatrix} 1\\2\\4\end{pmatrix}
+$$
+
+Hence, 
+
+$$
+\hat \beta_\text{smooth} = \begin{pmatrix} 1 \\ 2 \\ 3 \end{pmatrix}
+$$
+
+For comparison, ordinary ridge minimizes 
+
+$$
+L_\text{ridge}(\beta) = \frac{1}{2} \|y-X\beta\|_2^2 + \lambda \sum_{r=1}^3 \beta_r^2.
+$$
+
+With our design matrix, its solution is 
+
+$$
+\hat \beta_\text{ridge} = \frac{1}{1+2\lambda} \begin{pmatrix}1\\2\\4 \end{pmatrix}.
+$$
+
+At $\lambda = 1/2$, 
+
+$$
+\hat \beta_{\text{ridge}} = \begin{pmatrix}0.5\\1\\2\end{pmatrix}
+$$
+
+Ordinary ridge shrinks each coefficient toward zero. First-order smoothing instead encourages the effects to be close to those of their neighboring categories.
+
+Now suppose we are interested in successive differences being approximately equal. Recall our unpenalized effects $(0, 1, 2, 4)$. Their first difference are $(1, 1, 2)$. Taking differences again gives 
+
+$$
+(1-1, 2-1) = (0, 1)
+$$
+
+The second differences measure how much the slope changes between consecutive transitions.
+
+The second-order difference matrix is 
+
+$$
+D_2 = \begin{pmatrix}-2 & 1 & 0 \\ 1 & -2 & 1 \end{pmatrix}, 
+$$
+
+where we have used $\beta_0 = 0$. Therefore, 
+
+$$
+D_2 \beta = \begin{pmatrix}-2 & 1 & 0 \\ 1 & -2 & 1 \end{pmatrix}\begin{pmatrix}\beta_1 \\ \beta_2 \\ \beta_3  \end{pmatrix}= \begin{pmatrix}\beta_2 - 2\beta_1 \\ \beta_3 - 2\beta_2 + \beta_1\end{pmatrix}
+$$
+
+The penalized estimator becomes 
+
+$$
+\hat \beta = \arg\min_\beta \left\{\frac{1}{2}\| y- X\beta\|_2^2 +\lambda \|D_2\beta \|_2^2 \right\}
+$$
+
+At $\lambda=0.5$, solving this gives approximately 
+
+$$
+\hat \beta_{\text{second}}=\begin{pmatrix}1.077 \\ 2.308 \\ 3.769\end{pmatrix}
+$$
+
+```{python}
+#| code-fold: true 
+#| code-summary: "View Python code"
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Four ordinal categories: 0, 1, 2, 3
+categories = np.arange(4)
+
+# Observed effects; category 0 is fixed at zero
+y = np.array([1.0, 2.0, 4.0])
+
+# First-order difference matrix
+D1 = np.array([
+    [ 1,  0,  0],
+    [-1,  1,  0],
+    [ 0, -1,  1]
+])
+
+# Second-order difference matrix
+D2 = np.array([
+    [-2,  1,  0],
+    [ 1, -2,  1]
+])
+
+lam = 0.5
+
+def smooth_estimate(y, D, lam):
+    """Solve generalized ridge with X'X = I."""
+    A = np.eye(len(y)) + 2 * lam * (D.T @ D)
+    return np.linalg.solve(A, y)
+
+# Compute four estimates
+ols = y.copy()
+ridge = y / (1 + 2 * lam)
+first = smooth_estimate(y, D1, lam)
+second = smooth_estimate(y, D2, lam)
+
+# Include baseline beta_0 = 0
+effects = {
+    "OLS": np.r_[0, ols],
+    "Ridge": np.r_[0, ridge],
+    "First-order": np.r_[0, first],
+    "Second-order": np.r_[0, second]
+}
+
+fig, axes = plt.subplots(2,1, figsize=(8, 8))
+
+# Panel 1: Estimated effects
+for label, values in effects.items():
+    axes[0].plot(
+        categories, values,
+        marker="o", linewidth=2, label=label
+    )
+
+axes[0].set_title("Estimated category effects")
+axes[0].set_xlabel("Ordinal category")
+axes[0].set_ylabel("Estimated effect")
+axes[0].set_xticks(categories)
+axes[0].grid(alpha=0.25)
+axes[0].legend(fontsize=9)
+
+# Panel 2: Adjacent differences
+for label, values in effects.items():
+    differences = np.diff(values)
+    axes[1].plot(
+        categories[1:],
+        differences,
+        marker="o", linewidth=2, label=label
+    )
+
+axes[1].set_title("Adjacent differences")
+axes[1].set_xlabel("Transition ending at category")
+axes[1].set_ylabel(r"$\beta_r-\beta_{r-1}$")
+axes[1].set_xticks(categories[1:])
+axes[1].grid(alpha=0.25)
+axes[1].legend(fontsize=9)
+
+plt.suptitle(
+    r"Ordinal smoothing comparison ($\lambda=0.5$)",
+    fontsize=12
+)
+plt.tight_layout()
+plt.show()
+
+```
+:::
+
+### Group lasso: selecting an entire categorical predictor 
+
+A categorical predictor is represented by a group of coefficients rather than by a single paramter. Therefore, to exclude that predictor, we need to remove the entire group. The group lasso uses the penalty
+
+$$
+J(\beta) =\sum_{j=1}^p \sqrt{k_j}\|\beta_j\|_2,
+$$
+
+where
+
+$$
+\|\beta_j\|_2 = \left(\sum_{r=1}^{k_j} \beta_{jr}^2\right)^{1/2}.
+$$
+
+The factor $\sqrt{k_j}$ is a conventional group-size adjustment. Unlike the squared Euclidean norm in ridge regression, the unsquared Euclidean norm is nondifferentiable at the origin. This allows a complete coefficient vector to be set exactly to zero. 
+
+#### A groupwise thresholding result 
+
+Consider a groupwise least-squares problem under the standardized design assumption 
+
+$$
+\frac{1}{n} X^\top_j X_j = I_{k_j}. 
+$$
+
+Let $r_j$ be the partial residual after subtracting the contributions of the other predictors, and define 
+
+$$
+z_j = \frac{1}{n}X_j^\top r_j. 
+$$
+
+The groupwise objective, after reomving terms independent of $\beta_j$, is 
+
+$$
+\frac{1}{n} \| \beta_j-z_j\|_2^2 + \lambda \sqrt{k_j} \|\beta_j \|_2. 
+$$
+
+For $\beta_j\neq 0$, differentiating gives 
+
+$$
+\beta_j - z_j + \lambda \sqrt{k_j}\frac{\beta_j}{\|\beta_j\|_2}=0
+$$
+
+The solution must lie in the direction of $z_j$. Rearranging gives the group soft-thresholding rule 
+
+$$
+\hat \beta_j = \left(1- \frac{\lambda \sqrt{k_j}}{\|z_j\|_2}\right)_{+} z_j, 
+$$
+
+where $(a)_+=\max(a, 0)$. In particular, 
+
+$$
+\hat \beta_j = 0 \Longleftrightarrow \|z_j\|_2 \leq \lambda \sqrt{k_j}
+$$
+
+At zero, this follows from the subgradient condition 
+
+$$
+z_j \in \lambda \sqrt{k_j} \{v: \|v\|_2 \leq 1\}. 
+$$
+
+#### Why group normalization matters 
+
+The preceding solution assumes that the columns within $X_j$ are orthonormal. Dummy-coded categorical predictors generally do not satisfy this condition. 
+
+To handle a general full-rank group, define its Gram matrix 
+
+$$
+M_j = \frac{1}{n} X_j^\top X_j
+$$
+
+A more general group penalty is 
+
+$$
+J(\beta) = \sum_{j=1}^p \sqrt{k_j}\|\beta_j\|_{M_j}, \quad \|\beta_j\|_{M_j} = (\beta_j^\top M_j \beta_j)^{1/2}
+$$
+
+Consider the transformation 
+
+$$
+\tilde X_j = X_j M_j^{-1/2}, \quad \tilde \beta_j = M_j^{1/2}\beta_j
+$$
+
+The linear predictor is unchanged because 
+
+$$
+X_j \beta_j = \tilde X_j \tilde \beta_j
+$$
+
+Furthermore, 
+
+$$
+\frac{1}{n}\tilde X_j^\top \tilde X_j = M_j^{-1/2} M_j M_j^{-1/2} = I_{k_j}, 
+$$
+
+and
+
+$$
+\|\beta_j \|_{M_j}^2 = \beta_j^\top M_j \beta_j = \|\tilde \beta_j\|_2^2.
+$$
+
+Thus, the standardized problem is equivalent to one using the usual Euclidean group norm. 
+
+Read more at [group lasso](18.qmd). 
+
+### Sparse, adaptive, and nonconvex group penalties 
+
+Group lasso selects entire predictors, but sometimes we also want additional structure within selected groups. The sparse group lasso combines groupwise and individual sparsity:
+
+$$
+J_\lambda (\beta) = \lambda_1 \sum_{j=1}^p \sqrt{k_j} \|\beta_j \|_2 + \lambda_2 \|\beta_1 \|_1
+$$
+
+The first term encourages entire groups to vanish. The second encourages individual coefficients within active groups to vanish. 
+
+For ordinary numerical predictors, the interpretation is straightforward. For dumy categorical predictors, setting an individual coefficient to zero only identifies equality with the reference category. Consequentlyl, the result may depend on the chosen reference category. 
+
+If the reference category is special, as in treatment-versus-control studies, this may be desirable. If the reference is arbitrary, direct fusion penalties are more appropriate. 
+
+Another extension is the adaptive group lasso, 
+
+$$
+J_\lambda(\beta) = \lambda \sum_{j=1}^p w_j \|\beta_j \|_2, \quad w_j = \frac{\sqrt{k_j}}{\|\tilde \beta_j \|_2}
+$$
+
+where $\tilde \beta_j$ is an initial estimate, often obtained from maximum likelihood or ridge regression. Groups intially estimated close to zero receive stronger penalties, whereas groups with larger preliminary estimates receive weaker penalties. Under suitable asymptotic conditions, adaptive penalties can improve selection consistency and obtain oracle-type properties. Such claims depend on the underlying assumption and are not unconditional guarantees. 
+
+Nonconvex group penalties offer another approach. A general formulation is 
+
+$$
+J_\lambda (\beta) = \sum_{j=1}^p \rho(\|\beta_j\|_{M_j}; v_j \lambda, \gamma),
+$$
+
+where $\rho$ is concave as a function of the nonnegative group norm, and $\gamma$ controls the shape of the penalty. The group lasso is obtained from the linear penalty
+
+$$
+\rho(t; v_j \lambda) = v_j \lambda|t| 
+$$
+
+Two alternatives are SCAD and MCP. 
+
+The smoothly clipped absolute deviation (SCAD) penalty is defined by 
+
+$$
+\rho_{\text{SCAD}} (t; \lambda, \gamma) = \lambda \int_{0}^{|t|} \min\left\{1, \frac{(\gamma- s/\lambda)_+}{\gamma -1}\right\}ds, \quad \gamma > 2
+$$
+
+The minimax concave penalty (MCP) is 
+
+$$
+\rho_\text{MCP} (t; \lambda, \gamma) = \gamma \int_0^{|t|} \left(1- \frac{s}{\gamma \lambda}\right)_+ ds, \quad \gamma > 1
+$$
+
+Both penalties reduce the amount of shrinkage applied to sufficiently large coefficients relative to the standard lasso, while still encouraging small groups to vanish. However, unlike the convex group lasso, optimization with these nonconvex penalties may involve multiple stationary points or local minima. 
+
+::: {#exm-sparse-lasso}
+
+Suppose we are studying the response $Y$ using two nominal categorical predictors:
+
+- $C_1$: treatment type, with levels 0, 1, 2.
+- $C_2$: machine type, with levels 0, 1, 2.
+
+We collect the following 12 observations. 
+
+|Obs. | Treatment $A$ | Machine $B$ | Quality $Y$ |
+| --- | --- | --- | --- |
+| 1 | 0 | 0 | 10.0 |
+| 2 | 0 | 1 | 10.6 |
+| 3 | 0 | 2 | 10.9 |
+| 4 | 1 | 0 | 14.3 |
+| 5 | 1 | 1 | 14.9 | 
+| 6 | 1 | 2 | 15.1 | 
+| 7 | 2 | 0 | 10.4 | 
+| 8 | 2 | 1 | 11.0 |
+| 9 | 2 | 2 | 11.4 | 
+| 10 | 0 | 0 | 10.2 |
+| 11 | 1 | 1 | 15.0 |
+| 12 | 2 | 2 | 11.2 |
+
+Looking at these observations, we suspect that treatment 1 has a substantial positive effect, treatment 2 is similar to the control, and machine type may have a smaller effect. We want to investigate three questions:
+
+1. Does treatment matter? Does machine type matter?
+2. If treatment matters, do both nonreference treatment levels need separate coefficients?
+3. Can we preserve the large treatment effect without shrinking it excessively? 
+
+Using reference-category coding, we write 
+
+$$
+Y_i = \beta_0 + \beta_{11}\mathbf I(A_i = 1) + \beta_{12}\mathbf I(A_i = 2) + \beta_{21} \mathbf I(B_i = 1) + \beta_{22} \mathbf I(B_i = 2) + \epsilon_i
+$$
+
+The two coefficient groups are 
+
+$$
+\beta_1 = \begin{pmatrix}\beta_{11} \\ \beta_{12} \end{pmatrix}, \quad \beta_2 = \begin{pmatrix}\beta_{21} \\ \beta_{22}\end{pmatrix}
+$$
+
+Both predictors have three categories, so each contributes two coefficients $k_1 = k_2 = 2$. We will leave the intercept $\beta_0$ unpenalized. 
+
+For example, observation 5 has A=1, B=1, and Y=14.9. Its design row is 
+
+$$
+x_5 = (1, 1, 0, 1, 0). 
+$$
+
+Observation 9 has A=2, B=2, and Y=11.4, giving 
+
+$$
+x_9 = (1, 0, 1, 0, 1).
+$$
+
+Using all observations, 
+
+$$
+X=
+\begin{pmatrix}
+1&0&0&0&0\\
+1&0&0&1&0\\
+1&0&0&0&1\\
+1&1&0&0&0\\
+1&1&0&1&0\\
+1&1&0&0&1\\
+1&0&1&0&0\\
+1&0&1&1&0\\
+1&0&1&0&1\\
+1&0&0&0&0\\
+1&1&0&1&0\\
+1&0&1&0&1
+\end{pmatrix}.
+$$
+
+Here, $X$ includes the intercept column. By direct multiplication, 
+
+$$
+X^\top X=
+\begin{pmatrix}
+12&4&4&4&4\\
+4&4&0&2&1\\
+4&0&4&1&2\\
+4&2&1&4&0\\
+4&1&2&0&4
+\end{pmatrix}
+$$
+
+and 
+
+$$
+X^\top y=
+\begin{pmatrix}
+145\\59.3\\44\\51.5\\48.6
+\end{pmatrix}.
+$$
+
+Consequently, OLS solves 
+
+$$
+(X^\top X)\hat \beta_{\text{OLS}} = X^\top y,
+$$
+
+giving 
+
+$$
+\hat \beta_{\text{OLS}} = \begin{pmatrix}10.070 \\ 4.253 \\ 0.367 \\ 0.587 \\ 0.833 \end{pmatrix}. 
+$$
+
+The estimated conditional mean is therefore 
+
+$$
+\hat \E[Y\mid A, B] = 10.070 + 4.253\mathbf I(A=1) + 0.367\mathbf I(A=2) + 0.587 \mathbf I(B=1) + 0.833 \mathbf I(B=2). 
+$$
+
+```{python}
+#| code-fold: true
+#| code-summary: "View Python code"
+import numpy as np
+import pandas as pd
+import matplotlib.pyplot as plt
+
+from scipy.optimize import brentq
+
+df = pd.DataFrame({
+    "Treatment": [0,0,0,1,1,1,2,2,2,0,1,2],
+    "Machine":   [0,1,2,0,1,2,0,1,2,0,1,2],
+    "Quality":   [10.0,10.6,10.9,14.3,14.9,15.1,
+                  10.4,11.0,11.4,10.2,15.0,11.2]
+})
+
+def make_design(data, ref_A=0, ref_B=0):
+    A = data["Treatment"].to_numpy()
+    B = data["Machine"].to_numpy()
+
+    return np.column_stack(
+        [1.0*(A == k) for k in range(3) if k != ref_A]
+        + [1.0*(B == k) for k in range(3) if k != ref_B]
+    )
+
+X = make_design(df)
+y = df["Quality"].to_numpy()
+n = len(y)
+
+# Groups of columns: Treatment, Machine
+groups = [slice(0, 2), slice(2, 4)]
+labels = ["A1", "A2", "B1", "B2"]
+
+# Remove the intercept through centering
+Xc = X - X.mean(axis=0)
+yc = y - y.mean()
+
+# Ordinary least squares
+beta_ols = np.linalg.solve(Xc.T @ Xc, Xc.T @ yc)
+intercept_ols = y.mean() - X.mean(axis=0) @ beta_ols
+
+print("Intercept:", intercept_ols)
+print("OLS coefficients:", beta_ols)
+```
+
+After removing the intercept through centering, we define 
+
+$$
+G = \frac{1}{n}X^\top_c X_c, \quad h = \frac{1}{n} X_c^\top y_c . 
+$$
+
+Expanding the squared-error objective. 
+
+$$
+\frac{1}{2n}\|y_c - X_c \beta\|_2^2 = \frac{1}{2n} y_c^\top y_c - \beta^\top h + \frac{1}{2}\beta^\top G\beta. 
+$$
+
+The constant first term does not affect the minimizer. Thus OLS solves 
+
+$$
+\min_\beta \left\{\frac{1}{2}\beta^\top G\beta - \beta^\top h \right\}
+$$
+
+Differentiating give $G\beta - h =0$. If $G$ is invertible, 
+
+$$
+\hat \beta_{\text{OLS}} = G^{-1}h. 
+$$
+
+```{python}
+#| code-fold: true
+#| code-summary: "View Python code"
+G = Xc.T @ Xc / n
+h = Xc.T @ yc / n
+
+print("Gram matrix:\n", np.round(G, 4))
+print("\nEigenvalues:", np.round(np.linalg.eigvalsh(G), 4))
+print("\nX'y / n:", np.round(h, 4))
+```
+
+All of our eigenvalues are positive, so $G$ is positive definite and has full rank. However, our dummy variables are not orthonormal.
+
+Now we assume that we have some group effect between treatment and machine type. To understand this, temporarily consider only treatment $A$, with two coeffcients. Its Gram matrix is 
+
+$$
+G_A = \frac{1}{n} X_{A, c}^\top X_{A, c} =\frac{1}{12} \begin{pmatrix}\sum_i X^2_{A1, c, i} & \sum_{i} X_{A1, c, i}X_{A2, c, i} \\ \sum_{i} X_{A1, c, i} X_{A2, c, i} & \sum_i X^2_{A2, c, i} \end{pmatrix}= \begin{pmatrix}2/9 & -1/9 \\ -1/9 & 2/9 \end{pmatrix}
+$$
+
+Its eigenvalues are 1/9 and 1/3, so the group has full column rank. Let 
+
+$$
+h_A = \frac{1}{n} X_{A, c}^\top y_c = \begin{pmatrix}0.913889 \\ -0.361111\end{pmatrix}
+$$
+
+The treatment-only group-lasso problem is 
+
+$$
+\hat \beta_A = \arg\min_b \left\{\frac{1}{2}b^\top G_A b - h_A^\top b + \tau \|b\|_2 \right\}, \quad \tau = \lambda\sqrt{k_A}
+$$
+
+When $b\neq 0$, the first-order condition is 
+
+$$
+G_A b - h_A + \tau \frac{b}{\|b\|_2} = 0 
+$$
+
+Rearranging, we have 
+
+$$
+b = (G_A + \frac{\tau}{\|b\|_2}I)^{-1} h_A.  
+$$
+
+This looks like ridge regression, but there is a crucial difference: the matrix we are inverting depends on the unknown norm $\|b\|_2$. 
+
+> Can we still solve it?
+
+Yes. Introduce $t=\frac{\tau}{\|b\|_2}$. Then $b(t) = (G_A + tI)^{-1}h_A$. We need to find $t>0$ satisfying 
+
+$$
+t \| (G_A + tI)^{-1}h_A \|_2 = \tau . 
+$$
+
+This is a scalar equation, which is much easier to solve numerically than the orginal vector optimization. There is also an exact zero condition from the subgradient at $b=0$:
+
+$$
+\hat \beta_A = 0 \Longleftrightarrow \|h_A\|_2 \leq \tau 
+$$
+
+When $\|h_A\|_2> \tau$, the scalar equation has a unique positive solution because $G_A$ is positive definite. 
+
+Take $\lambda=0.08$, so $\tau = 0.08\sqrt{2}$. 
+
+```{python}
+#| code-fold: true 
+#| code-summary: "View Python code" 
+GA = G[:2, :2]
+hA = h[:2]
+
+tau = 0.08 * np.sqrt(2)
+
+def solve_group_gram(Gj, hj, tau):
+    """Exact block solution via a scalar root."""
+    if np.linalg.norm(hj) <= tau:
+        return np.zeros_like(hj)
+
+    I = np.eye(len(hj))
+
+    def equation(t):
+        b = np.linalg.solve(Gj + t*I, hj)
+        return t*np.linalg.norm(b) - tau
+
+    upper = 1.0
+    while equation(upper) < 0:
+        upper *= 2
+
+    t = brentq(equation, 0.0, upper)
+    return np.linalg.solve(Gj + t*I, hj)
+
+# Treatment-only OLS
+ols_A_only = np.linalg.solve(GA, hA)
+
+# Treatment-only group lasso
+gl_A_only = solve_group_gram(GA, hA, tau)
+
+print("Treatment-only OLS:        ", ols_A_only)
+print("Treatment-only group lasso:", gl_A_only)
+```
+
+
+```{python}
+#| code-fold: true
+#| code-summary: "View Python code"
+b1 = np.linspace(2.5, 5.5, 160)
+b2 = np.linspace(-0.8, 1.8, 160)
+B1, B2 = np.meshgrid(b1, b2)
+
+# Quadratic part, ignoring its constant
+Q = (0.5*(
+      GA[0,0]*B1**2
+    + 2*GA[0,1]*B1*B2
+    + GA[1,1]*B2**2
+    ) - hA[0]*B1 - hA[1]*B2)
+
+fig, ax = plt.subplots(figsize=(6, 4.5))
+
+ax.contour(B1, B2, Q, levels=18)
+
+ax.scatter(*ols_A_only, s=90, marker="o", label="OLS")
+ax.scatter(*gl_A_only, s=90, marker="s", label="Group lasso")
+
+ax.plot(
+    [ols_A_only[0], gl_A_only[0]],
+    [ols_A_only[1], gl_A_only[1]],
+    "--", alpha=0.7
+)
+
+ax.set_xlabel(r"$\beta_{A1}$")
+ax.set_ylabel(r"$\beta_{A2}$")
+ax.set_title("Full-rank group: OLS vs group lasso")
+ax.legend()
+ax.grid(alpha=0.15)
+
+plt.tight_layout()
+plt.show()
+```
+
+> Can we recover a closed form by orthonormalizing the group?
+
+Yes --- but we must be precise about which penalty we are solving. Suppose the group Gram matrix $G_A$ is positive definite. It has an eigendecomposition 
+
+$$
+G_A = Q_A \Lambda_A Q_A^\top
+$$
+
+Define 
+
+$$
+G_A^{-1/2} = Q_A \Lambda_A^{-1/2} Q_A^\top, 
+$$
+
+and transform the design and coefficients:
+
+$$
+Z_A = X_{A,c}G_A^{-1/2}, \quad \theta_A = G_A^{1/2}\beta_A
+$$
+
+Then 
+
+$$
+\frac{1}{n}Z_A^\top Z_A = I
+$$
+
+Moreover, the fitted values are unchanged because 
+
+$$
+Z_A\theta_A = X_{A, c}\beta_A
+$$
+
+If we use the penalty $\tau \|\theta_A\|_2$, the problem becomes 
+
+$$
+\min_{\theta_A} \left\{\frac{1}{2n} \|y_c - Z_A \theta \|_2^2 + \tau \|\theta_A\|_2\right\}
+$$
+
+Define 
+
+$$
+u_A = \frac{1}{n} Z_A^\top y_c = G_A^{-1/2}h_A. 
+$$
+
+Because the transformed group is orthonormal, we now have 
+
+$$
+\hat \theta_A = \left(1- \frac{\tau}{\|u_A\|_2}\right)_{+} u_A. 
+$$
+
+Returning to the original coefficients, 
+
+$$
+\hat \beta_{A} = G_A^{-1/2}\hat \theta_A. 
+$$
+
+However, the corresponding penalty in the original coordinates is 
+
+$$
+\tau \|\theta_A\|_2 = \tau \sqrt{\beta_A^\top G_A \beta_A}
+$$
+
+Thus we have constructed a Gram-weighted group penalty, rather than solved the original Euclidean group penalty by a change of variables alone. 
+
+
+
+```{python}
+#| code-fold: true
+#| code-summary: "View Python code"
+# Gram square roots using eigendecomposition
+eigenvalues, Q = np.linalg.eigh(GA)
+
+G_half = Q @ np.diag(np.sqrt(eigenvalues)) @ Q.T
+G_inv_half = Q @ np.diag(1 / np.sqrt(eigenvalues)) @ Q.T
+
+# Standardized score
+u = G_inv_half @ hA
+
+# Closed-form solution in orthonormal coordinates
+theta = max(0, 1 - tau / np.linalg.norm(u)) * u
+
+# Return to original dummy coefficients
+beta_gram = G_inv_half @ theta
+
+print("OLS:                  ", ols_A_only)
+print("Euclidean group lasso:", gl_A_only)
+print("Gram-weighted penalty:", beta_gram)
+
+fig, ax = plt.subplots(figsize=(7, 3.5))
+
+positions = np.arange(2)
+width = 0.25
+
+ax.bar(positions - width, ols_A_only, width, label="OLS")
+ax.bar(positions, gl_A_only, width, label="Euclidean group lasso")
+ax.bar(positions + width, beta_gram, width,
+       label="Gram-weighted group penalty")
+
+ax.set_xticks(positions, ["Treatment 1", "Treatment 2"])
+ax.set_ylabel("Estimated coefficient")
+ax.set_title("Full-rank treatment group: penalty comparison")
+ax.legend(fontsize=8)
+ax.grid(axis="y", alpha=0.2)
+
+plt.tight_layout()
+plt.show()
+```
+
+We can now return to our original model containing both treatment and machine. The group lasso objective is 
+
+$$
+\hat \beta = \arg\min_{\beta} \left\{\frac{1}{2n}\|y_c - X_c\beta \|_{2}^2 +\lambda \sqrt{2} (\|\beta_A\|_2 + \|\beta_B\|_2)\right\}.
+$$
+
+:::
+
+### Combining group selection with ordinal smoothing 
+
+The ordinary group lasso does not use information about the order of a categorical predictor's levels. For ordinal categorical variables, a more suitable penalty is 
+
+$$
+J(\beta) = \sum_{j=1}^p \sqrt{k_j} \| D_j \beta_j \|_2 
+$$
+
+This is group lasso applied to the vector of adjacent coefficent differences. It has two important effects:
+
+1. It penalizes large changes between neighboring categories, encouraging a smoother effect. 
+2. It can set the entire difference vector to zero, thereby excluding the categorical predictor.  
+
+To understand the second property, suppose 
+
+$$
+D_j \hat \beta_j = 0.
+$$
+
+Then 
+
+$$
+\begin{aligned}
+\hat \beta_{j1} - \hat \beta_{j0} &= 0, \\ 
+\hat \beta_{j2} - \hat \beta_{j1} &= 0,  
+\end{aligned}
+$$
+
+and so on. Therefore, 
+
+$$
+\hat \beta_{j0} = \hat \beta_{j1} = \cdots = \hat \beta_{jk}, 
+$$
+
+Since $\hat \beta_{j0}= 0$, 
+
+$$
+D_j \hat \beta_j = 0 \implies \hat \beta_j = 0 
+$$
+
+Thus, the same gorup penalty can simultaneously smooth the ordered category effects and select or exclude the corresponding predictor. 
+
+@tutzRegularizedRegressionCategorical2016 also discusses the cooperative lasso, which favors groups of coefficients with a coherent sign. Applied to successive differences, sign coherence encourages monotonicity: predominantly positive differences describe increasing category effects, while negative differences describe decreasing effects. 
+
+::: {#exm-household-grocery-expenditure}
+
+@tutzRegularizedRegressionCategorical2016 examine approximately 800 German households, using weekly grocery expenditure as the response and 20 ordinal predictors, including household size, income, cooking habits, shopping preferences, and food-related attitudes. 
+
+With the ordinal smoothing-and-selection penalty and 5-fold CV, 10 predictors were retained ($X_1$, $X_2$, $X_3$, $X_5$, $X_9$, $X_{10}$, $X_{11}$, $X_{13}$, $X_{15}$, $X_{16}$). The estimated effect of household size is increasing, while household income has a nonlinear relationship with expenditure. Some predictors that display irregular coefficient patterns under weak regularization become easier to interpret after smoothing.
+
+![Source: @tutzRegularizedRegressionCategorical2016](figs/figure-1-tutz-gertheiss.png)
+
+The above figure shows the corresponding coefficient paths. It illustrates how increasing regularization can first stabilize and smooth an effect and eventually remove the whole predictor. 
+:::
+
+## Category Fusion: Identifying Indistinguishabel Levels 
+
+Groupwise selection removes irrelevant categorical predictors, but it does not encourage different categories of a retained predictor to have identical effects. A more direct approach is to penalize the _differences_ between category coefficients. 
+
+This changes the central question from "Is $\beta_{jr}$ equal to zero?" to "Is $\beta_{jr} - \beta_{js}$" equal to zero?" 
+
+### Fusion of nominal categories 
+
+For nominal predictors, there is no natural ordering among categories. Any two levels might be candidate for fusion. A suitable penalty is therefore 
+
+$$
+J(\beta) = \sum_{j=1}^p \sum_{0\leq r < s \leq k_j} w_{rs}^{(j)} |\beta_{jr} - \beta_{js}|.
+$$
+
+Here, $w_{rs}^{(j)}$ is a nonnegative weight associated with the difference between categories $r$ and $s$. The penalized regression problem becomes 
+
+$$
+\hat \beta = \arg\min_{\beta} \left\{\frac{1}{2n} \|y- X\beta \|_2^2 + \lambda \sum_{j=1}^p \sum_{r<s} w_{rs}^{(j)} |\beta_{jr} - \beta_{js}\right\}
+$$
+
+As the regularization strength increases, more coefficient differences can become exactly zero. For example, $\beta_{j1} = \beta_{j3}$ means categories 1 and 3 are indistinguishable in their estimated effects, conditional on the other variables. 
+
+> __A graph interpretation of fusion__ 
+
+The penalty can be understood through the graph connecting the categories. Each category corresponds to a vertex, and an edge represents a difference whose magnitude is penalized. 
+
+```{=html}
+<style>
+  .fusion-figure {
+    display: grid;
+    grid-template-columns: repeat(2, minmax(0, 1fr));
+    gap: 12px;
+    max-width: 900px;
+    margin: 16px auto;
+    font-family: Arial, sans-serif;
+  }
+
+  .fusion-panel {
+    background: #fbfbfb;
+    border: 1px solid #dedede;
+    border-radius: 16px;
+    padding: 15px 12px 20px;
+    text-align: center;
+    min-width: 0;
+  }
+
+  .fusion-title {
+    font-size: 17px;
+    font-weight: 500;
+    color: #111;
+    margin-bottom: 4px;
+  }
+
+  .fusion-svg {
+    width: 100%;
+    height: auto;
+    display: block;
+  }
+
+  .fusion-caption {
+    font-size: 14px;
+    color: #606060;
+    margin: 4px 0 20px;
+  }
+
+  .fusion-formula {
+    font-size: 19px;
+    color: #111;
+    min-height: 55px;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+  }
+
+  @media (max-width: 560px) {
+    .fusion-figure {
+      grid-template-columns: 1fr;
+    }
+  }
+</style>
+
+<div class="fusion-figure">
+
+  <!-- PANEL 1: NOMINAL PREDICTOR -->
+  <div class="fusion-panel">
+
+    <div class="fusion-title">Nominal predictor</div>
+
+    <svg class="fusion-svg" viewBox="0 0 420 320"
+         xmlns="http://www.w3.org/2000/svg">
+
+      <!-- All pairwise connections: complete graph K5 -->
+      <g stroke="#bcbcbc" stroke-width="3.5"
+         stroke-linecap="round">
+
+        <!-- From node 0 -->
+        <line x1="210" y1="45" x2="355" y2="175"/>
+        <line x1="210" y1="45" x2="275" y2="285"/>
+        <line x1="210" y1="45" x2="145" y2="285"/>
+        <line x1="210" y1="45" x2="65" y2="175"/>
+
+        <!-- From node 1 -->
+        <line x1="355" y1="175" x2="275" y2="285"/>
+        <line x1="355" y1="175" x2="145" y2="285"/>
+        <line x1="355" y1="175" x2="65" y2="175"/>
+
+        <!-- From node 2 -->
+        <line x1="275" y1="285" x2="145" y2="285"/>
+        <line x1="275" y1="285" x2="65" y2="175"/>
+
+        <!-- From node 3 -->
+        <line x1="145" y1="285" x2="65" y2="175"/>
+      </g>
+
+      <!-- Nodes -->
+      <g fill="#3982ab" stroke="#ffffff" stroke-width="3">
+        <circle cx="210" cy="45" r="29"/>
+        <circle cx="355" cy="175" r="29"/>
+        <circle cx="275" cy="285" r="29"/>
+        <circle cx="145" cy="285" r="29"/>
+        <circle cx="65" cy="175" r="29"/>
+      </g>
+
+      <!-- Node labels -->
+      <g fill="#ffffff" font-size="21"
+         text-anchor="middle"
+         dominant-baseline="central">
+        <text x="210" y="45">0</text>
+        <text x="355" y="175">1</text>
+        <text x="275" y="285">2</text>
+        <text x="145" y="285">3</text>
+        <text x="65" y="175">4</text>
+      </g>
+    </svg>
+
+    <div class="fusion-caption">
+      All pairwise differences
+    </div>
+
+    <div class="fusion-formula">
+      <math xmlns="http://www.w3.org/1998/Math/MathML"
+            display="block">
+        <mrow>
+          <munder>
+            <mo>&#x2211;</mo>
+            <mrow>
+              <mi>r</mi><mo>&lt;</mo><mi>s</mi>
+            </mrow>
+          </munder>
+          <mo>|</mo>
+          <msub><mi>&#x03B2;</mi><mi>r</mi></msub>
+          <mo>&#x2212;</mo>
+          <msub><mi>&#x03B2;</mi><mi>s</mi></msub>
+          <mo>|</mo>
+        </mrow>
+      </math>
+    </div>
+
+  </div>
+
+  <!-- PANEL 2: ORDINAL PREDICTOR -->
+  <div class="fusion-panel">
+
+    <div class="fusion-title">Ordinal predictor</div>
+
+    <svg class="fusion-svg" viewBox="0 0 420 320"
+         xmlns="http://www.w3.org/2000/svg">
+
+      <!-- Adjacent connections -->
+      <g stroke="#999999" stroke-width="5"
+         stroke-linecap="round">
+        <line x1="60" y1="175" x2="135" y2="175"/>
+        <line x1="135" y1="175" x2="210" y2="175"/>
+        <line x1="210" y1="175" x2="285" y2="175"/>
+        <line x1="285" y1="175" x2="360" y2="175"/>
+      </g>
+
+      <!-- Nodes -->
+      <g fill="#168f7d" stroke="#ffffff" stroke-width="3">
+        <circle cx="60" cy="175" r="29"/>
+        <circle cx="135" cy="175" r="29"/>
+        <circle cx="210" cy="175" r="29"/>
+        <circle cx="285" cy="175" r="29"/>
+        <circle cx="360" cy="175" r="29"/>
+      </g>
+
+      <!-- Labels -->
+      <g fill="#ffffff" font-size="21"
+         text-anchor="middle"
+         dominant-baseline="central">
+        <text x="60" y="175">0</text>
+        <text x="135" y="175">1</text>
+        <text x="210" y="175">2</text>
+        <text x="285" y="175">3</text>
+        <text x="360" y="175">4</text>
+      </g>
+    </svg>
+
+    <div class="fusion-caption">
+      Adjacent differences only
+    </div>
+
+    <div class="fusion-formula">
+      <math xmlns="http://www.w3.org/1998/Math/MathML"
+            display="block">
+        <mrow>
+          <munderover>
+            <mo>&#x2211;</mo>
+            <mrow>
+              <mi>r</mi><mo>=</mo><mn>1</mn>
+            </mrow>
+            <mi>k</mi>
+          </munderover>
+          <mo>|</mo>
+          <msub><mi>&#x03B2;</mi><mi>r</mi></msub>
+          <mo>&#x2212;</mo>
+          <msub>
+            <mi>&#x03B2;</mi>
+            <mrow><mi>r</mi><mo>&#x2212;</mo><mn>1</mn></mrow>
+          </msub>
+          <mo>|</mo>
+        </mrow>
+      </math>
+    </div>
+
+  </div>
+</div>
+```
+
+A complete graph express the idea that any categories can be fused. A path graph expresses the assumption that fusion should occur between adjacent ordered categories. 
+
+> __Fusion and reference-category invariance__
+
+An important benefit of penalizing all pairwise differences is that the penalty does not privilege a particular reference category. If the coefficients are re-expressed relative to another reference  category, every coefficient changes by a common translation:
+
+$$
+\beta_{jr}^{*} = \beta_{jr} - c. 
+$$
+
+But
+
+$$
+\beta_{jr}^* - \beta_{js}^* = (\beta_{jr} - c) - (\beta_{js} - c) = \beta_{jr} - \beta_{js}
+$$
+
+Therefore, 
+
+$$
+| \beta_{jr}^* - \beta_{js}^*| = |\beta_{jr} - \beta_{js}| 
+$$
+
+Provided to the same category pairs and their weights are retained, the fusion penalty is invariant to the choice of reference category. 
+
+### Why absolute differences create exact fusion 
+
+The essential mathematical mechanism comes from the nondifferentiability of the absolute-value function at zero. 
+
+To see how this produces the equality, consider a categorical predictor with only two categories, labeled 0 and 1. Let 
+
+$$
+\overline{y}_0 = \frac{1}{n_0} \sum_{i: C_i = 0} y_i, \quad \overline{y}_1 = \frac{1}{n_1} \sum_{i: C_i = 1} y_i
+$$
+
+Let their fitted means be $\mu_0$ and $\mu_1$, and define 
+
+$$
+\theta = \mu_1 - \mu_0 
+$$
+
+Consider minimizng 
+
+$$
+\frac{1}{2} \sum_{i: C_i = 0} (y_i - \mu_0)^2 + \frac{1}{2} \sum_{i: C_i = 1} (y_i - \mu_1)^2 + \lambda w |\mu_1 - \mu_0|
+$$
+
+The parameter $\theta = 0$ means both categories have the same fitted mean. After minimizing over the common mean while keeping $\theta$ fixed, the part of the objective that depends on $\theta$ becomes 
+
+$$
+Q(\theta) = \frac{1}{2} \frac{n_0 n_1}{n_0 + n_1} [\theta - (\overline{y}_1 - \overline{y}_0)]^2 + \lambda w |\theta|
+$$
+
+Define 
+
+$$
+d = \overline{y}_1 - \overline{y}_0, \quad a = \frac{n_0 n_1}{n_0 + n_1}
+$$
+
+The problem reduces to 
+
+$$
+\min_\theta \left\{\frac{a}{2} (\theta - d)^2 + \lambda w |\theta| \right\}.
+$$
+
+Its subgradient condition is 
+
+$$
+0 \in a(\hat \theta - d) + \lambda w \partial |\hat \theta|.
+$$
+
+When $\hat \theta = 0$, 
+
+$$
+\partial |\hat \theta| = [-1, 1].
+$$
+
+Thus zero is optimal when $|ad| \leq \lambda w$. Equivalently, 
+
+$$
+|\overline{y}_1 - \overline{y}_0| \leq \lambda w \left(\frac{1}{n_0} + \frac{1}{n_1}\right)
+$$
+
+The full solution is 
+
+$$
+\hat \theta = \mathrm{sign}(d) \left[|d| - \lambda w \left(\frac{1}{n_0} + \frac{1}{n_1}\right)\right]_{+}.
+$$
+
+This is a soft-thresholding estimator for the _difference between two category means_. 
+
+The result is important for two reasons. First, sufficiently small observed differences are set exactly to zero. Second, the amount of evidence needed to distinguish two categories depends on their on their sample sizes. A large apparent difference based on very small category counts may be less convincing than a smaller difference based on many observations. the same principle extends to fusion penalties involving more categories. 
+
+### Choosing weights for fusion 
+
+When category frequencies differ, treating every pariwise difference identically may be undesirable. One weighting scheme discussed by @bondellSimultaneousFactorSelection2009 is 
+
+$$
+w_{rs}^{(j)} = \frac{1}{k_j + 1}\sqrt{\frac{n_{r}^{(j)} + n_{s}^{(j)}}{n}}
+$$
+
+Here, $n_r^{(j)}$ is the number of observations in category $r$ of predictor $C_j$. The normalization accounts for the number of categories and the frequency of the categories and the frequency of the categories being compared. An adaptive version additionally uses a preliminary estimate:
+
+$$
+w_{rs, \text{ adaptive}}^{(j)} = w_{rs}^{(j)} \frac{1}{|\tilde \beta_{jr} - \tilde {\beta}_{js}|}
+$$
+
+Pairs with small preliminary differences receive larger penalties, making them stronger candidates for fusion. Under suitable assumptions, adaptive fusion procedures have selection and fusion consistency properties. However, if true differences are very close to zero, adaptive weights can behave poorly; they may also become unstable when preliminary estimates are inaccurate.
+
+@tutzRegularizedRegressionCategorical2016 indicate that adaptive fusion can work well when the sample size is large relative to the number of parameters, whereas the nonadaptive version may perform better when that ratio is small. 
+
+### Fusion of ordinal categories 
+
+For an ordinal predictor, any cluster of categories should ordinarily consist of adjacent levels. Instead of penalizing every paris, we penalize only consecutive differences: 
+
+$$
+J(\beta) = \sum_{j=1}^{p} \sum_{r=1}^{k_j} w_r^{(j)} |\beta_{jr} - \beta_{j, r-1}|. 
+$$
+
+This is an adjacent-category fused-lasso penalty. In matrix notation, 
+
+$$
+J(\beta) = \sum_{j=1}^p \| W_j D_j \beta_j \|_1, 
+$$
+
+where $D_j$ generates the adjacent differences and $W_j$ is a diagonal matrix containing their weights. One choice of weights described in the paper is 
+
+$$
+w_r^{(j)} = \frac{1}{2} \sqrt{\frac{n_r^{(j)} + n_{r-1}^{j}}{n}} 
+$$
+
+If $\hat \beta_{jr} - \hat \beta_{j, r-1} = 0$, categories $r-1$ and $r$ are fused. If several consecutive differences are zero, the corresponding categories form a single constant segment. Consequently, fusion produces a piecewise-constant category-effect function.
+
+> __Quadratic smoothing versus exact fusion__ 
+
+Consider six ordered categories with illustrative unpenalized means (0, 0.2, 0.15, 2.3, 2.2, 4.5). The first three category means are close, categories 4 and 5 are close, and category 6 appears different. 
+
+Compare the penalties
+
+$$
+J_2(\beta) = \lambda \sum_{r=2}^6 (\beta_r - \beta_{r-1})^2
+$$
+
+and 
+
+$$
+J_1(\beta) = \lambda \sum_{r=2}^6 |\beta_r - \beta_{r-1}| 
+$$
+
+```{python}
+#| code-fold: true
+#| code-summary: "View Python code"
+import numpy as np
+import matplotlib.pyplot as plt
+from scipy.optimize import minimize
+
+# Illustrative unpenalized category means
+y = np.array([0, 0.2, 0.15, 2.3, 2.2, 4.5])
+categories = np.arange(1, 7)
+lam = 1.0
+
+# Adjacent-difference matrix
+D = np.diff(np.eye(len(y)), axis=0)
+
+# Quadratic penalty:
+# min_beta 0.5 * ||y - beta||^2 + lam * ||D beta||_2^2
+beta_l2 = np.linalg.solve(
+    np.eye(len(y)) + 2 * lam * D.T @ D, y
+)
+
+# Absolute-difference penalty:
+# min_beta 0.5 * ||y - beta||^2 + lam * ||D beta||_1
+# Solve the equivalent box-constrained dual problem.
+def dual_objective(z):
+    residual = y - D.T @ z
+    return 0.5 * np.dot(residual, residual)
+
+def dual_gradient(z):
+    return D @ (D.T @ z - y)
+
+result = minimize(
+    dual_objective,
+    x0=np.zeros(len(y) - 1),
+    jac=dual_gradient,
+    bounds=[(-lam, lam)] * (len(y) - 1),
+    method="L-BFGS-B",
+    options={"ftol": 1e-15, "gtol": 1e-12}
+)
+
+beta_l1 = y - D.T @ result.x
+
+# Visualization
+fig, axes = plt.subplots(
+    1, 2, figsize=(15.2, 5.6), sharey=True
+)
+
+titles = [
+    "Quadratic adjacent-difference penalty",
+    "Absolute adjacent-difference (fusion)"
+]
+
+for ax, beta, title in zip(
+    axes, [beta_l2, beta_l1], titles
+):
+    ax.plot(
+        categories, y,
+        "o--", color="0.6", linewidth=2,
+        markersize=9,
+        label="Unpenalized category means"
+    )
+
+    ax.plot(
+        categories, beta,
+        "o-", color="#1f77b4", linewidth=3,
+        markersize=9,
+        label="Penalized coefficients"
+    )
+
+    ax.set_title(title, fontsize=17)
+    ax.set_xlabel("Ordered category", fontsize=15)
+    ax.set_xticks(categories)
+    ax.set_ylim(-0.35, 4.9)
+    ax.grid(axis="y", alpha=0.3)
+    ax.tick_params(labelsize=14)
+
+axes[0].set_ylabel("Category effect", fontsize=15)
+axes[0].legend(loc="upper left", fontsize=12)
+
+fig.suptitle(
+    "Illustrative data: smoothing versus exact fusion, same penalty weight",
+    fontsize=20,
+    fontweight="bold"
+)
+
+plt.tight_layout()
+plt.show()
+```
+
+> __Fusion can also perform variable selection__ 
+
+Because the reference category participates in the adjacent-difference penalty $\beta_{j0} = 0$, if eery adjacent difference vanishes, then 
+
+$$
+\beta_{j1} = \cdots = \beta_{jk_j} = \beta_{j0} = 0
+$$
+
+Therefore, completing fusion of all categories yields to the exclusion of the categorical predictor. 
+
+### Fusion paths and the structure of category clusters 
+
+A regularization path describes how the estimated coeffcients changes as $\lambda$ varies. At $\lambda = 0$, the solution is unpenalized, when that estimate is identifiable. As $\lambda$ increases, coefficient differences are increasingly penalized. Two categories may intially have different estimates, become equal at some value of $\lambda$, and remain used over part of the path. 
+
+One might expect that once categories are fused, they remain fused as the penalty increases. Such paths produce a nested clustering or tree structure. However, this property is __not trivial for arbitrary fusion weights__. In general, fused categories can split again along a solution path. 
+
+@chiquetFastTreeInference2017 investigate weights that enforce a no-splitting property under their specifed setting. For a single nominal predictor, weights proportional to $w_{rs} = n_r n_s$ provide one such construction. 
+
+::: {#exm-nominal-and-ordinal-category-fusion}
+
+@tutzRegularizedRegressionCategorical2016 applies adaptive fusion to two nominal predictors---family status and professional category---while controlling for household size and income.
+
+![Source: @tutzRegularizedRegressionCategorical2016](figs/fig-3-tutz.png)
+
+For family status, the analysis identifes comparable effects among singles, singles with children, and individuals in a serious relationship. Other fused categories include couples with children and married couples without children. For professional category, several groups are identified, while freelancers form a distinctive category with higher estimated food expenditure. 
+
+:::
+
+## Interactions, Effect Modifiers, and Ordinal ANOVA 
+
+The selection and fusion methods above assume that the contribution of a category can be evaluated through its main effect. When categorical predictors interact, however, two categories may share the same main effect while behaving differently in combination with another predictor. Consequently, deciding whether categories can be collapsed requires examining more than their main-effect coefficients. 
+
+### Category fusion in the presence of interactions 
+
+Consider two categorical predictors $A$ and $B$, with reference categories coded as zero. A two-factor ANOVA model can be expressed as 
+
+$$
+\E[Y\mid A = r, B = s] = \mu + \alpha_r + \beta_s + (\alpha \beta)_{rs}, 
+$$
+
+where $\alpha_r$ and $\beta_s$ are main effects and $(\alpha \beta)_{rs}$ is the interaction effect. Suppose we want to merge categories $r$ and $r'$ or factor $A$. It is insufficient to require only 
+
+$$
+\alpha_r = \alpha_{r'}
+$$
+
+We must also ensure that the interactions involving those categories are identical:
+
+$$
+(\alpha \beta)_{rs} = (\alpha \beta)_{r's} \quad \text{for every level }s
+$$
+
+Otherwise, although the two categories share the same main effect, they may produce different responses at different levels of $B$. 
+
+> __Grouping and selection using heredity__ 
+
+@postFactorSelectionStructural2013 develop the GASH-ANOVA approach: _Grouping And Selection using Heredity in ANOVA_. 
+
+For two levels $r'$ and $r'$ of factor $A$, define the vector of main-effect and interaction differences 
+
+$$
+\Delta_{A, rr'} = \begin{pmatrix} \alpha_{r'} - \alpha_{r'} \\ (\alpha \beta)_{r'1} - (\alpha \beta)_{r1} \\ \vdots \\ (\alpha \beta)_{r' k_2} - (\alpha \beta)_{rk_2}\end{pmatrix}
+$$
+
+If the entire vector is zero, the two levels have identical effects in every combination with factor $B$. The corresponding penalty is 
+
+$$
+J(\alpha, \beta) = \sum_{0\leq r < r' \leq k_1} w_{rr'}^{(A)} \| \Delta_{A, rr'}\|_\infty + \sum_{0\leq s < s' \leq k_2} w_{ss}^{(B)} \|\Delta_{B, ss'}\|_{\infty}, 
+$$
+
+where $\|v\|_{\infty} = \max_l |v_l|.$ The vectors $\Delta_{B, ss'}$ are defined analogously, using the main effects of $B$ and the interaction differences across levels of $A$. 
+
+The infinity-norm penalty acts on the entire group of differences. When it forces a group to zero, the associated factor levels become indistinguishable across the relevant interactions. The same concept can use other groupwise norms, and with ordinal factors the comparisons can be restricted to adjacent categories. For models with additional factors, the difference vectors can be expanded to include higher-order interactions. 
+
+::: {#exm-crop-example}
+
+Suppose crop yeild depends on fertilizer level A and genotype B. Two fertilizer levels might have the same average effect across genotypes, but one fertilizer level could be much better for genotype 1 and worse for genotype 2. Merging the levels based only on their average main effects would hide an important interaction. 
+
+```{python}
+#| code-fold: true 
+#| code-summary: "View Python code"
+
+import numpy as np
+import matplotlib.pyplot as plt
+
+# Illustrative conditional mean yields
+fertilizers = ["A1", "A2"]
+genotypes = ["Genotype 1", "Genotype 2"]
+
+# Rows = fertilizer levels; columns = genotypes
+Y = np.array([
+    [8.0, 4.0],  # Fertilizer A1
+    [4.0, 8.0]   # Fertilizer A2
+])
+
+x = np.arange(2)
+marginal_means = Y.mean(axis=1)
+
+# Genotype-specific difference between fertilizer levels
+difference = Y[1] - Y[0]
+group_norm = np.linalg.norm(difference)
+
+fig, axes = plt.subplots(3, 1, figsize=(8, 16))
+
+colors = ["#1f77b4", "#d95f02"]
+
+# (a) Interaction profiles
+ax = axes[0]
+
+for j, genotype in enumerate(genotypes):
+    ax.plot(
+        x, Y[:, j],
+        "o-", color=colors[j], linewidth=2.5,
+        markersize=9, label=genotype
+    )
+
+ax.set_xticks(x, fertilizers)
+ax.set_ylabel("Expected crop yield")
+ax.set_title("(a) Fertilizer × Genotype interaction")
+ax.set_ylim(2, 10)
+ax.legend()
+ax.grid(alpha=0.25)
+
+# (b) Marginal means conceal the interaction
+ax = axes[1]
+
+ax.plot(
+    x, marginal_means, "o-",
+    color="gray", linewidth=2.5,
+    markersize=10
+)
+
+for i, mean in enumerate(marginal_means):
+    ax.annotate(
+        f"{mean:.1f}", (i, mean),
+        xytext=(0, 12), textcoords="offset points",
+        ha="center", fontsize=12
+    )
+
+ax.set_xticks(x, fertilizers)
+ax.set_ylabel("Average crop yield")
+ax.set_title("(b) Main effects appear identical")
+ax.set_ylim(2, 10)
+ax.grid(alpha=0.25)
+
+ax.text(
+    0.5, 3.2,
+    "Marginal difference = 0\n"
+    "A1 and A2 appear equivalent",
+    ha="center", fontsize=11
+)
+
+# (c) Grouped difference detects interaction
+ax = axes[2]
+
+bars = ax.bar(
+    genotypes, difference,
+    color=colors, alpha=0.85,
+    width=0.55
+)
+
+ax.axhline(0, color="black", linewidth=1)
+
+for bar, value in zip(bars, difference):
+    ax.annotate(
+        f"{value:+.1f}",
+        (bar.get_x() + bar.get_width() / 2, value),
+        xytext=(0, 6 if value > 0 else -18),
+        textcoords="offset points",
+        ha="center", fontsize=12
+    )
+
+ax.set_ylabel("Yield difference (A2 - A1)")
+ax.set_title("(c) Full effect-profile difference")
+ax.set_ylim(-6, 6)
+ax.grid(axis="y", alpha=0.25)
+
+ax.text(
+    0.5, 5.1,
+    rf"$\|\Delta\|_2 = {group_norm:.2f}$",
+    ha="center", fontsize=13
+)
+
+fig.suptitle(
+    "Why category fusion must account for interactions",
+    fontsize=17, fontweight="bold"
+)
+
+plt.tight_layout()
+plt.show()
+```
+:::
+
+### Categorical effect modifiers and varying-coefficient models 
+
+A categorical variable may affect the response indirectly by changing the effect of another predictor. Let $u \in \{1, \ldots, k\}$ be a categorical effect modifier, and let $z_1, \ldots, z_q$ be continuous or binary covariates. The varying-coefficient model is 
+
+$$
+\eta(u) = \gamma_0(u) + \sum_{j=1}^q z_j \gamma_j (u).
+$$
+
+For categorical $u$, each varying coefficient can be represented as 
+
+$$
+\gamma_j(u) = \sum_{r=1}^k \gamma_{jr}\mathbf I(u = r)
+$$
+
+Thus, a separate regression coefficient is estiamted for every combination of predictor and effect-modifier category. 
+
+For example, if $u$ represents region and $z_1$ represents household income, then $\gamma_1(u)$ describes how the effect of income varies between regions. 
+
+Now it's time we can establish three distinct forms of regularization:
+
+- Remove a predictor $z_j$ completely if its effect is zero at every level of $u$. 
+- Identify predictors with constant effects across $u$. 
+- Fuse particular levels of $u$ when the corresponding regression coefficients agree.  
+
+> __Combining selection and fusion__ 
+
+For nominal $u$, a combined penalty is 
+
+$$
+J(\gamma; \rho) = \rho \underbrace{\sum_{j=0}^q \sum_{r< s} |\gamma_{jr} - \gamma_{js}|}_{\text{fusion penalty}} + (1-\rho) \underbrace{\sum_{j=1}^q \sum_{r=1}^k | \gamma_{jr}|}_{\text{shrinkage}}, 
+$$
+
+where $0\leq \rho \leq 1$, and an overall tuning parameter $\lambda$ determines the toal penalty strength. The index $j=0$ includes the varying intercept in the fusion penalty, but not in the selection penalty. 
+
+For ordinal $u$, the fusion component becomes 
+
+$$
+J(\gamma; \rho) = \rho \sum_{j=0}^q \sum_{r=2}^k |\gamma_{jr} - \gamma_{j, r-1}| + (1-\rho) \sum_{j=1}^q \sum_{r=1}^k |\gamma_{jr}|.  
+$$
+
+This allows neighboring levels of the effect modifier to share some coefficients. 
+
+::: {#exm-income}
+
+Consider the effect of income across four regions:
+
+$$
+\gamma_1 (u) = (0.4, 0.4, 0.9, 0.9)
+$$
+
+The income predictor is relevant in all four regions, but its effect changes only between regions 2 and 3.
+
+:::
+
+> __Other structures for varying coefficients__ 
+
+The choice of penalty depends on the scientific question. When most levels share a common effect, @ollierRegressionModelingStratified decompose coefficients into 
+
+$$
+\gamma_{jr} = \overline{\gamma}_j + \delta_{jr}
+$$
+
+where $\overline{\gamma}_j$ represents a common effect and $\delta_{jr}$ represents a deviation. 
+
+Separate $L_1$ penalties on $\overline{\gamma}_j$ and the deviations can identify a common effect shared by many categories and a small number of exceptional categories. However, categories with nonzero deviations are not encouraged to fuse with each other. 
+
+If the primary goal is to exclude irrelevant predictors, group lasso can instead be applied to 
+
+$$
+\gamma_j = (\gamma_{j1}, \ldots, \gamma_{jk})^\top 
+$$
+
+If active predictors are expected to matter on only some levels, sparse group lasso may be preferable. A related high-dimensional formulation separates a coefficient matrix as 
+
+$$
+\Gamma = B + S, 
+$$
+
+where $B$ contains shared rowwise effects and $S$ contains sparse individual effects. A group penalty on $B$, together with an $L_1$ penalty on $S$, can distinguish predictors that act broadly from those that act only in particular categories. This is the dirty-model idea discussed in connection with @jalaliDirtyModelMultiple2013. 
+
+If the goal is to distinguish constant from varying effects without removing predictors, a groupwise penalty can be applied to the collection of differences $\gamma_{jr} - \gamma_{js}$. If the goal is to collapse entire levels of $u$ so that their regression models are identical, the grouped-difference idea of GASH-ANOVA becomes useful again. 
+
+Models with multiple categorical effect modifiers can be handled by extensions of these penalties or by kernel methods, although the number of comparisons and parameters grows rapidly. 
+
+### Ordinal predictors as generalized additive models 
+
+Ordinal categorical regression canalso be interpreted through the framework of generalized additive models. Consider 
+
+$$
+\eta = \alpha + \sum_{j=1}^p f_1(C_j) + \sum_{l=1}^q s_l(z_l)
+$$
+
+The unknown functions $f_j$ describe ordinal categorical effects, while $s_l$ describe nonlinear effects of continuous predictors. 
+
+For a continuous predictor, a function is approximated using spline basis functions:
+
+$$
+s_l(z) = \sum_{m}\theta_{lm} B_m(z) 
+$$
+
+For an ordinal predictor, however, there is no need to estimate a continuous function between levels that cannot occur. One possible discrete basis is
+
+$$
+f_j (C_j) = \sum_r \beta_{jr} A_r (C_j),
+$$
+
+which is the dummy-variable representation. 
+
+A quadratic difference penalty on the basis coefficients gives the same structure as the ordinal smoothing penalty:
+
+$$
+J_j (\beta_j) = \|D_j \beta_j\|_2^2. 
+$$
+
+> __Mixed-model interpretation__
+
+There is also a connection to the mixed-effects models. Define _consecutive differences_:
+
+$$
+\delta_{jr} = \beta_{jr} - \beta_{j, r-1}
+$$
+
+Suppose these differences follow independent normal distributions $\delta_{jr} \sim \mathcal N(0, \tau_j^2)$. Their joint negative log-density, up to constants, is 
+
+$$
+-\log p(\delta_j) = \frac{1}{2\tau_j^2} \sum_r \delta_{jr}^2 + \text{ constant}.
+$$
+
+Substituting the coefficient differences gives 
+
+$$
+-\log p(\delta_j) = \frac{1}{2\tau_j^2}\sum_{r} (\beta_{jr}- \beta_{j, r-1})^2 + \text{ constant}
+$$
+
+Thus, the Gaussian random-effects formulation produces the same quadratic difference penalty. For Gaussian observations with error variance $\sigma^2$, ưhen the likelihood is written using unscaled residual sums of squares, the corresponding penalty weight is proportional to 
+
+$$
+\lambda_j \propto \frac{\sigma^2}{\tau^2_j}
+$$
+
+A small difference variance $\tau_j^2$ means neighboring coefficients are expected to be close and hence receive stronger smoothing.  A large variance allows more variation between categories. 
+
+### ANOVA for ordered factors 
+
+The same difference representation can be used for hypothesis testing. Consider a one-way ANOVA with an ordered factor having $k$ levels:
+
+$$
+Y_{ri} = \mu_r + \epsilon_{ri}, \quad \epsilon \overset{iid}{\sim} \mathcal N(0, \sigma^2)
+$$
+
+The null hypothesis is 
+
+$$
+H_0: \mu_1 = \ldots = \mu_k. 
+$$
+
+Instead of treating the group means as unrelated parameters, define 
+
+$$
+\delta_r = \mu_{r+1} - \mu_r, \quad r = 1, \ldots, k-1
+$$
+
+Then 
+
+$$
+H_0: \mu_1 = \cdots = \mu_k \Longleftrightarrow H_0: \delta_1 = \cdots = \delta_{k-1} =0
+$$
+
+Suppose 
+
+$$
+\delta_r \overset{iid}{\sim} \mathcal N(0, \tau^2)
+$$
+
+The absence of differences can then be expressed as the variance-component hypothesis
+
+$$
+H_0: \tau^2 = 0
+$$
+
+This leads to likelihood-ratio and restricted likelihood-ratio testing in a mixed-model framework. However, the null hypothesis is nonstandard because $\tau^2\geq 0$ and the null value lies on the boundary of the parameter space. Therefore, ordinary chi-square reference distribution for likelihood-ratio tests are not appropriate. 
+
+@crainiceanuLikelihoodRatioTests2004 provide finite-sample distributional results and simulation methods used in this setting. It also reports that restricted likelihood-ratio tests can perform better than classical ANOVA when the ordering of factor levels provides useful information. 
+
+For multiple ordinal factors, the single-factor null-distribution results do not carry over directly, and approximate methods are needed. This establishes a connection. A penalty introduced to stabilize estimates can also motivate an inference procedure that accounts for the structure of an ordered categorical predictor.
+
+## Regularization with Categorical Response Variables 
+
+So far, categorical variables have appeared on the predictor side of the regression model. When the response itself is categorical, the source of complexity changes. Instead of estimating multiple parameters of each categorical predictor, we often need to estimate multiple regression coefficients for each response category. 
+
+### Multinomial regression 
+
+Consider a nominal response $Y\in \{1, \ldots, K\}$ and a vector of predictors $x=(x_1, \ldots, x_p)^\top$. The multinomial logit model specifies 
+
+$$
+\P(Y= r\mid x) = \frac{\exp(\beta_{r0} + x^\top \beta_r)}{\sum_{s=1}^K \exp(\beta_{s0}+ x^\top \beta_s)}
+$$
+
+Each response category $r$ has its own coefficient vector $\beta_r=(\beta_{r1}, \ldots, \beta_{rp})^\top$. The model is not identifiable without additional restrictions because adding the same linear function to every category-specific predictor leaves the probabilities unchanged. 
+
+A normal identification constraint is 
+
+$$
+\beta_{K0} = 0, \quad \beta_K = 0
+$$
+
+Category $K$ becomes the reference response category, and 
+
+$$
+\log \frac{\P(Y=r\mid x)}{\P(Y=K\mid x)}=\beta_{r0} + x^\top \beta_{r}
+$$
+
+For each predictor $x_j$, the model now contains $K-1$ coefficients $\beta_{1j}, \cdots, \beta_{K-1, j}$. If the goal is to select predictors, those coefficients should be considered jointly. 
+
+> __Why ordinary lasso is insufficient for variable selection__
+
+Suppose $K=4$, so a predictor $x_j$ has three coefficients 
+
+$$
+\beta_{\cdot j} = \begin{pmatrix}
+\beta_{1j} \\ \beta_{2j} \\ \beta
+\end{pmatrix}
+$$
+
+The predictor has not been excluded because it still affects the relative probability of response category 2. To remove $x_j$ completely, we require 
+
+$$
+\beta_{1j} = \ldots = \beta_{K-1, j} = 0. 
+$$
+
+This motivates a groupwise penalty across the response categories. 
+
+### Categorically structured penalties 
+
+The article considers the categorically structured (CATS) penalty, which extends groupwise selection to multinomial models with both global and category-specific explanatory variables. 
+
+A global predictor, such as household income, has the same observed value for every alternative, but its coefficient may depend on the response category. By contrast, an alternative-specific predictor, such as the cost of taking a particular transportation mode, has a value that depends on the alternative under consideration. 
+
+Let $w_{ir}$ collect the alternative-specific attributes for observation $i$ and alternative $r$. The model becomes 
+
+$$
+\eta_{ir} = \beta_{r0} + x_i^\top \beta_r + (w_{ir} - w_{iK})^\top \alpha, r = 1, \ldots, K-1. 
+$${#eq-alternative-specific-attributes}
+
+The vector $\alpha$ describes common effects of differences in alternative-specific attributes. For example, the difference in travel time between air travel and car travel may influence the choiece between those alternatives. To select both kinds of variables, we use 
+
+$$
+J(\beta, \alpha) = \rho\sum_{j=1}^p v_j \| \beta_{\cdot j}\|_2 + (1-\rho) \sum_{l=1}^L \phi_l |\alpha_l|, \quad 0\leq \rho \leq 1.
+$$
+
+An overall tuning parameter $\lambda$ multiplies this penalty in the penalized likelihood. The weights $v_j$ are commonly chosen as $\sqrt{K-1}$, and $\phi_l$ may be set to 1. 
+
+The two components have different purposes. The groupwise component removes a global predictor only when its effects across all nonreference response categories are set to zero. The ordinary lasso component selects individual alternative-specific attributes. The parameter $\rho$ balances these two forms of sparsity. Because the penalty is nonsmooth, optimization algorithms for large structured problems are useful. @tutzRegularizedRegressionCategorical2016 discusses the fast iterative shrinkage-thresholding algorithm (FISTA) for fitting these multinomial models. 
+
+::: {#exm-transportation-mode-choice}
+
+@tutzRegularizedRegressionCategorical2016 illustrates this approach using data on 210 Australian passengers and four possible travel modes: air, train, bus, and car. Car is the reference category. Household income and travel-group size are global predictors, while waiting time, vehicle cost, total cost, and time spent in the vehicle are alternative-specific variables. 
+
+The fitted model reported in Tables 3-4 gives the following estimates for the alternative-specific variables:
+
+| Variable | Estimated coefficient | 
+| --- | --- |
+| Waiting time | -2.242 | 
+| Vehicle cost | 0 | 
+| Total cost | 0 | 
+| Time in vehicle | -0.844 |
+
+Both cost variables are removed, while waiting time and in-vehicle travel time remain relevant. 
+
+For the global predictors, travel-group size is removed. Income remains, with category-specific coefficients relative to car:
+
+$$
+\hat \beta_{\text{income}} = (0.109, -0.621, -0.156)^\top
+$$
+
+for air, train, and bus, respectively. 
+
+![Coefficient build-ups for travel mode data](figs/fig-4-tutz.png)
+
+:::
+
+> __Random utility interpretation__ 
+
+Multinomial choice models can also be motivated through latent utilities. Suppose the utitlity of alternative $r$ is 
+
+$$
+U_r = u_r + \epsilon_r, \quad u_r = x^\top \theta_r + w_r^\top \alpha_r
+$$
+
+The observed choice is 
+
+$$
+Y = \arg\max_r U_r
+$$
+
+When the errors follow independent standard type-I extreme-value distributions, this produces the multinomial logit probabilties. Relative to alternative $K$, the systematic utility difference is 
+
+$$
+u_r - u_K = x^\top (\theta_r - \theta_K) + w_r^\top \alpha_r - w_K^\top \alpha_K
+$$
+
+This generalizes @eq-alternative-specific-attributes by allowing the alternative-specific attributes to have different effects across alternatives. The corresponding regularization problem becomes more complex because one may wish to distinguish three effect types: separate alternative-specific effects, a single common effect, and no effect. 
+
+### Ordinal regression and proportional odds 
+
+When the response categories are ordered, the multinomial model does not exploit the available structure. Consider an ordinal response $Y\in \{1, \ldots, K\}$. A cummulative model specfies 
+
+$$
+\P(Y\leq r \mid x ) = F(\beta_{r0} + x^\top \beta_r), r= 1, \ldots, K-1,
+$$
+
+where $F$ is a cummulative distribution function. Using the logisitc distribution, 
+
+$$
+F(\eta) = \frac{e^\eta}{1+e^\eta}
+$$
+
+gives 
+
+$$
+\log \frac{\P(Y\leq r \mid x)}{\P(Y> r \mid x)} = \beta_{r0} + x^\top \beta_r. 
+$$
+
+Without restrictions, the coefficients $\beta_r$ vary across response thresholds producing a relatively large parameter set. The proportional odds model imposes 
+
+$$
+\beta_{1j} = \cdots = \beta_{K-1, j} = \beta_j, 
+$$
+
+so that 
+
+$$
+\log \frac{\P(Y\leq r \mid x)}{\P(Y> r\mid x)} = \beta_{r0} + x^\top \beta
+$$
+
+Only the intercepts vary with the response threshold. 
+
+::: {.callout-tip title="Wy it is called proportional odds"}
+
+Let 
+
+$$
+O_r(x) = \frac{\P(Y\leq r \mid x)}{\P(Y> r\mid x)}. 
+$$
+
+Under the proportional odds model, 
+
+$$
+O_r(x) = \exp(\beta_{r0} + x^\top \beta).
+$$
+
+For two covariate values $x$ and $\tilde x$, 
+
+$$
+\frac{O_r(x)}{O_r(\tilde x)}= \frac{\exp(\beta_{r0}+ x^\top \beta)}{\exp(\beta_{r0} + \tilde x^\top \beta)} = \exp[(x^\tilde x)^\top \beta]. 
+$$
+
+This ratio does not depend on $r$. Thus, the same covariate contrast has the same cummulative odds ratio at every response threshold. 
+:::
+
+The assumption is easy to interpret, but it may be restrictive. Different predictors may have different degrees of variation across response categories. 
+
+Regularization offers a way to learn which effects should be constant instead of imposing constancy on every predictor. For a cummulative model with category-varying coefficients, the fitted cummulative probabilities must also remain ordered. In particular, 
+
+$$
+\P(Y\leq r \mid x) \leq \P(Y\leq r + 1 \mid x)
+$$
+
+This requires suitable restrictions on the threshold predictors; simply estimating separate unrestricted logistic equations does not guarantee a valid ordinal distribution. 
+
+### Sequential models and discrete-time survival analysis 
+
+Another family of ordinal models represents the response through a sequence of conditional probabilities. The sequential model specifies 
+
+$$
+\P(Y= r \mid Y \geq r, x) = F(\beta_{r0}+ x^\top \beta_r)
+$$
+
+For a discrete-time survival problem, define a discrete hazard
+
+$$
+h(r \mid x) = \P(Y=r \mid Y\geq r, x).  
+$$
+
+It represents the probability that an event occurs at time $r$, conditional on its not having occurred earlier. For example, $Y$ could be the month in which a person leaves unemployment. 
+
+The model 
+
+$$
+h(r\mid x) = F\left(\beta_{r0} + \sum_{j=1}^p x_j \beta_{rj}\right)
+$$
+
+allows the effects of predictors to change over time. The intercepts $\beta_{r0}$ represent the baseline hazard, while $\beta_{rj}$ are time-varying covariate effects. This is related to a varying-coefficient model in which time acts as an ordinal effect modifier. 
+
+Adjacent-category ordinal models are another alternative, modeling odds between neighboring response categories rather than cummulative or sequential probabilities. For a logistic adjacent-category model, a conventional formulation is 
+
+$$
+\log \frac{\P(Y=r+1 \mid x)}{\P(Y=r \mid x)} = \beta_{r0} + x^\top \beta_r.
+$$
+
+All three model families (cummulative, adjacent-category, and sequential) can benfit from structural restrictions or regularization on their category specific coefficients. 
+
+### Smooth effects, structural breaks, and effect-type selection 
+
+For ordinal response models, a starting assumption is that coefficient values do not change between consecutive response categories. 
+
+A quadratic penalty can express this 
+
+$$
+J(\beta) = \sum_{j=1}^p \sum_r (\beta_{r+1, j} - \beta_{rj})^2
+$$
+
+In discrete survival analysis, this encourages time-varying effects to evolve smoothly. A similar penalty can be applied to the baseline hazard parameters,
+
+$$
+J(\beta_0) = \sum_{r}(\beta_{r+1, 0} - \beta_{r0})^2. 
+$$
+
+If the scientific question concerns structural changes rather than smooth changes, we replace the quadratic penalty by 
+
+$$
+J(\beta) = \sum_{j=1}^p \sum_r |\beta_{r+1, j} - \beta_{rj}|. 
+$$
+
+This can create consecutive intervals over which the effect of a covariate is constant. For instance, the effect of an unemployment-related predictor might remain constant for the first several months and then change at a particular duration. 
+
+A central question is whether each predictor should be absent, have a constant effect, or have a varying effect. These possibilities can be expressed as three nested model structures: 
+
+```{=html}
+
+<div style="width: 100%; max-width: 1050px; margin: 15px auto; font-family: Arial, sans-serif;">
+
+<svg viewBox="0 0 1050 395"
+     xmlns="http://www.w3.org/2000/svg"
+     style="width: 100%; height: auto; display: block;">
+
+  <!-- Background -->
+  <rect x="0" y="0" width="1050" height="395"
+        rx="15" fill="#fafafa" stroke="#dedede"/>
+
+  <!-- Title -->
+  <text x="25" y="50"
+        font-size="28" font-weight="400" fill="#111">
+    Three possible effect structures across response categories
+  </text>
+
+  <!-- Gridlines -->
+  <g stroke="#e5e5e5" stroke-width="3">
+    <!-- Panel 1 -->
+    <line x1="50" y1="123" x2="333" y2="123"/>
+    <line x1="50" y1="180" x2="333" y2="180"/>
+    <line x1="50" y1="236" x2="333" y2="236"/>
+    <line x1="50" y1="292" x2="333" y2="292"/>
+
+    <!-- Panel 2 -->
+    <line x1="393" y1="123" x2="676" y2="123"/>
+    <line x1="393" y1="180" x2="676" y2="180"/>
+    <line x1="393" y1="236" x2="676" y2="236"/>
+    <line x1="393" y1="292" x2="676" y2="292"/>
+
+    <!-- Panel 3 -->
+    <line x1="735" y1="123" x2="1018" y2="123"/>
+    <line x1="735" y1="180" x2="1018" y2="180"/>
+    <line x1="735" y1="236" x2="1018" y2="236"/>
+    <line x1="735" y1="292" x2="1018" y2="292"/>
+  </g>
+
+  <!-- Zero reference lines -->
+  <g stroke="#aaaaaa" stroke-width="3">
+    <line x1="50" y1="298" x2="333" y2="298"/>
+    <line x1="393" y1="298" x2="676" y2="298"/>
+    <line x1="735" y1="298" x2="1018" y2="298"/>
+  </g>
+
+  <!-- Panel 1: No effect -->
+  <polyline
+    points="65,298 149,298 232,298 315,298"
+    fill="none" stroke="#2785b8"
+    stroke-width="7" stroke-linejoin="round"/>
+
+  <!-- Panel 2: Constant effect -->
+  <polyline
+    points="408,197 491,197 575,197 658,197"
+    fill="none" stroke="#2785b8"
+    stroke-width="7" stroke-linejoin="round"/>
+
+  <!-- Panel 3: Varying effect -->
+  <polyline
+    points="750,248 834,197 917,228 1000,142"
+    fill="none" stroke="#2785b8"
+    stroke-width="7" stroke-linejoin="round"/>
+
+  <!-- Data points -->
+  <g fill="#2785b8">
+    <!-- No effect -->
+    <circle cx="65" cy="298" r="10"/>
+    <circle cx="149" cy="298" r="10"/>
+    <circle cx="232" cy="298" r="10"/>
+    <circle cx="315" cy="298" r="10"/>
+
+    <!-- Constant effect -->
+    <circle cx="408" cy="197" r="10"/>
+    <circle cx="491" cy="197" r="10"/>
+    <circle cx="575" cy="197" r="10"/>
+    <circle cx="658" cy="197" r="10"/>
+
+    <!-- Varying effect -->
+    <circle cx="750" cy="248" r="10"/>
+    <circle cx="834" cy="197" r="10"/>
+    <circle cx="917" cy="228" r="10"/>
+    <circle cx="1000" cy="142" r="10"/>
+  </g>
+
+  <!-- Panel labels -->
+  <g font-size="28" fill="#626262" text-anchor="middle">
+    <text x="191" y="370">No effect</text>
+    <text x="534" y="370">Constant effect</text>
+    <text x="876" y="370">Varying effect</text>
+  </g>
+
+</svg>
+</div>
+
+```
+
+Let $\beta_{\cdot j}= (\beta_{1j}, \ldots, \beta_{K-1, j})^\top$ collect all threshold-specific coefficients associated with $x_j$, and let $D_j$ calculate the differences between consecutive entries. A combined penalty is 
+
+$$
+J(\beta) = \sum_{j=1}^p [\lambda_1 \|\beta_{\cdot j} \|_2 + \lambda_2\|D_j \beta_j \|_2].
+$$
+
+The first component performs groupwise variable selection:
+
+$$
+\beta_{\cdot } = 0
+$$
+
+removes $x_j$. The second performs groupwise selection of variation:
+
+$$
+D_j \beta_{\cdot j} = 0
+$$
+
+implies 
+
+$$
+\beta_{1j} = \cdots = \beta_{K-1, j} = \beta_j. 
+$$
+
+Unlike the first-difference operator used with a fixed reference coefficient, this operator acts on the entire vector of threshold-specific coefficients and has a nontrivial null space consisting of constant vectors. Therefore, it can remove category variation without removing the predictor itself. 

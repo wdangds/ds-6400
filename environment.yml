@@ -20,3 +20,6 @@ dependencies:
   - pymc
   - rdata
   - requests
+  - cvxpy
+  - tqdm 
+  - joblib

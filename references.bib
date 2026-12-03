@@ -190,6 +190,23 @@
   keywords = {automl,hyperparameter optimization,machine learning,model selection,tuning}
 }
 
+@article{bondellSimultaneousFactorSelection2009,
+  title = {Simultaneous Factor Selection and Collapsing Levels in {{ANOVA}}},
+  author = {Bondell, Howard D. and Reich, Brian J.},
+  year = 2009,
+  month = mar,
+  journal = {Biometrics},
+  volume = {65},
+  number = {1},
+  pages = {169--177},
+  issn = {0006-341X, 1541-0420},
+  doi = {10.1111/j.1541-0420.2008.01061.x},
+  urldate = {2026-11-21},
+  abstract = {When performing an analysis of variance, the investigator often has two main goals: to determine which of the factors have a significant effect on the response, and to detect differences among the levels of the significant factors. Level comparisons are done via a post-hoc analysis based on pairwise differences. This article proposes a novel constrained regression approach to simultaneously accomplish both goals via shrinkage within a single automated procedure. The form of this shrinkage has the ability to collapse levels within a factor by setting their effects to be equal, while also achievingfactor selection by zeroingout entire factors. Usingthis approach also leads to the identification of a structure within each factor, as levels can be automatically collapsed to form groups. In contrast to the traditional pairwise comparison methods, these groups are necessarily nonoverlapping so that the results are interpretable in terms of distinct subsets of levels. The proposed procedure is shown to have the oracle property in that asymptotically it performs as well as if the exact structure were known beforehand. A simulation and real data examples show the strongperformance of the method. Key words: ANOVA; Grouping; Multiple comparisons; Oracle property; Shrinkage; Variable selection.},
+  copyright = {http://onlinelibrary.wiley.com/termsAndConditions\#vor},
+  langid = {english}
+}
+
 @article{boulesteixPleaNeutralComparison2013,
   title = {A Plea for Neutral Comparison Studies in Computational Sciences},
   author = {Boulesteix, Anne-Laure and Lauer, Sabine and Eugster, Manuel J. A.},
@@ -297,6 +314,40 @@
   langid = {english}
 }
 
+@article{chiquetFastTreeInference2017,
+  title = {Fast Tree Inference with Weighted Fusion Penalties},
+  author = {Chiquet, Julien and Gutierrez, Pierre and Rigaill, Guillem},
+  year = 2017,
+  month = jan,
+  journal = {Journal of Computational and Graphical Statistics},
+  volume = {26},
+  number = {1},
+  pages = {205--216},
+  publisher = {Taylor \& Francis},
+  issn = {1061-8600},
+  doi = {10.1080/10618600.2015.1096789},
+  urldate = {2026-11-21},
+  abstract = {Given a dataset with many features observed in a large number of conditions, it is desirable to fuse and aggregate conditions that are similar to ease the interpretation and extract the main characteristics of the data. This article presents a multidimensional fusion penalty framework to address this question when the number of conditions are large. If the fusion penalty is encoded by an {$\ell$}q-norm, we prove for uniform weights that the path of solutions is a tree that is suitable for interpretability. For the {$\ell$}1 and {$\ell\infty$}-norms, the path is piecewise linear and we derive a homotopy algorithm to recover exactly the whole tree structure. For weighted {$\ell$}1-fusion penalties, we demonstrate that distance-decreasing weights lead to balanced tree structures. For a subclass of these weights that we call ``exponentially adaptive,'' we derive an O(nlog(n)) homotopy algorithm and we prove an asymptotic oracle property. This guarantees that we recover the underlying structure of the data efficiently both from a statistical and a computational point of view. We provide a fast implementation of the homotopy algorithm for the single feature case, as well as an efficient embedded cross-validation procedure that takes advantage of the tree structure of the path of solutions. Our proposal outperforms its competing procedures on simulations both in terms of timings and prediction accuracy. As an example we consider phenotypic data: given one or several traits, we reconstruct a balanced tree structure and assess its agreement with the known taxonomy. Supplementary materials for this article are available online.},
+  langid = {english},
+  keywords = {Exponentially adaptive weights,Fusion penalties,Homotopy algorithm,Tree reconstruction}
+}
+
+@article{chiquetSparsitySigncoherentGroups2012,
+  title = {Sparsity with Sign-Coherent Groups of Variables via the Cooperative-Lasso},
+  author = {Chiquet, Julien and Grandvalet, Yves and Charbonnier, Camille},
+  year = 2012,
+  month = jun,
+  journal = {Annals of Applied Statistics},
+  volume = {6},
+  number = {2},
+  pages = {795--830},
+  issn = {1932-6157, 1941-7330},
+  doi = {10.1214/11-AOAS520},
+  urldate = {2026-11-21},
+  abstract = {We consider the problems of estimation and selection of parameters endowed with a known group structure, when the groups are assumed to be sign-coherent, that is, gathering either nonnegative, nonpositive or null parameters. To tackle this problem, we propose the cooperative-Lasso penalty. We derive the optimality conditions defining the cooperative-Lasso estimate for generalized linear models, and propose an efficient active set algorithm suited to high-dimensional problems. We study the asymptotic consistency of the estimator in the linear regression setup and derive its irrepresentable conditions, which are milder than the ones of the group-Lasso regarding the matching of groups with the sparsity pattern of the true parameters. We also address the problem of model selection in linear regression by deriving an approximation of the degrees of freedom of the cooperative-Lasso estimator. Simulations comparing the proposed estimator to the group and sparse group-Lasso comply with our theoretical results, showing consistent improvements in support recovery for sign-coherent groups. We finally propose two examples illustrating the wide applicability of the cooperative-Lasso: first to the processing of ordinal variables, where the penalty acts as a monotonicity prior; second to the processing of genomic data, where the set of differentially expressed probes is enriched by incorporating all the probes of the microarray that are related to the corresponding genes.},
+  langid = {english}
+}
+
 @book{christensenAdvancedLinearModeling2019,
   title = {Advanced Linear Modeling: Statistical Learning and Dependent Data},
   shorttitle = {Advanced Linear Modeling},
@@ -344,6 +395,23 @@
   doi = {10.2307/1403235},
   urldate = {2026-11-16},
   abstract = {A broad review is given of various aspects of interaction. After a brief discussion of the relation between absence of interaction and constancy of variance, the main part of the paper considers interaction in the usual sense, connected with the structure of an expected value in multiply classified data. Interactions are first classified depending on the character of the factors involved. Techniques for detecting interactions are reviewed, including aspects of model formulation, especially for unbalanced data. Special methods for interpreting interactions are described. Finally, the relation between interactions and error estimation is considered and some short remarks made on extensions to binary and other essentially nonnormal models. /// Le r\^ole en la statistique de l'action r\'eciproque (interaction) est discut\'e. On classifie les interactions en fonction de la nature des facteurs qui sont engag\'es. Les tests pour l'interaction sont pass\'es en revue. Les m\'ethodes d'interpretation d'une interaction sont discut\'es et la connexion avec l'estimation d'erreur est d\'ecrite. Enfin probl\`emes non resolus sont catalogu\'es.},
+  langid = {english}
+}
+
+@article{crainiceanuLikelihoodRatioTests2004,
+  title = {Likelihood Ratio Tests in Linear Mixed Models with One Variance Component},
+  author = {Crainiceanu, Ciprian M. and Ruppert, David},
+  year = 2004,
+  month = feb,
+  journal = {Journal of the Royal Statistical Society Series B (Statistical Methodology)},
+  volume = {66},
+  number = {1},
+  pages = {165--185},
+  issn = {1369-7412, 1467-9868},
+  doi = {10.1111/j.1467-9868.2004.00438.x},
+  urldate = {2026-11-22},
+  abstract = {We consider the problem of testing null hypotheses that include restrictions on the variance component in a linear mixed model with one variance component. We derive the finite sample and asymptotic distribution of the likelihood ratio test (LRT) and the restricted likelihood ratio test (RLRT). The spectral representations of the LRT and RLRT statistics are used as the basis of an efficient simulation algorithm of these null distributions. The large sample chi-square mixture approximations using the usual asymptotic theory for a null hypothesis on the boundary of the parameter space (e.g., Self and Liang 1987, 1995), has been shown to be poor in simulation studies. Our asymptotic calculations explain these empirical results. The theorems of Self and Liang are perfectly correct, but we show that their assumptions do not, in general, hold for linear mixed models. Moreover, the hope that these assumptions could be weakened so that the Self and Liang theory would apply to linear mixed models proved false, since these asymptotic distributions do not hold for linear mixed models. One-way ANOVA and penalized splines models illustrate the results.},
+  copyright = {https://academic.oup.com/journals/pages/open\_access/funder\_policies/chorus/standard\_publication\_model},
   langid = {english}
 }
 
@@ -733,6 +801,23 @@
   keywords = {Binary trees,Classification tree analysis,Clustering algorithms,Decision trees,Stochastic systems,Support vector machine classification,Support vector machines,Tin,Training data}
 }
 
+@article{jalaliDirtyModelMultiple2013,
+  title = {A Dirty Model for Multiple Sparse Regression},
+  author = {Jalali, Ali and Ravikumar, Pradeep and Sanghavi, Sujay},
+  year = 2013,
+  month = dec,
+  journal = {IEEE Transactions on Information Theory},
+  volume = {59},
+  number = {12},
+  pages = {7947--7968},
+  issn = {1557-9654},
+  doi = {10.1109/TIT.2013.2280272},
+  urldate = {2026-11-21},
+  abstract = {The task of sparse linear regression consists of finding an unknown sparse vector from linear measurements. Solving this task even under ``high-dimensional'' settings, where the number of samples is fewer than the number of variables, is now known to be possible via methods such as the LASSO. We consider the multiple sparse linear regression problem, where the task consists of recovering several related sparse vectors at once. A simple approach to this task would involve solving independent sparse linear regression problems, but a natural question is whether one can reduce the overall number of samples required by leveraging partial sharing of the support sets, or nonzero patterns, of the signal vectors. A line of recent research has studied the use of {$\ell$}1/{$\ell$}q norm block-regularizations with q {$>$} 1 for such problems. However, depending on the level of sharing, these could actually perform worse in sample complexity when compared to solving each problem independently. We present a new ``adaptive'' method for multiple sparse linear regression that can leverage support and parameter overlap when it exists, but not pay a penalty when it does not. We show how to achieve this using a very simple idea: decompose the parameters into two components and regularize these differently. We show, theoretically and empirically, that our method strictly and noticeably outperforms both {$\ell$}1 or {$\ell$}1/{$\ell$}q methods, over the entire range of possible overlaps (except at boundary cases, where we match the best method), even under high-dimensional scaling.},
+  langid = {english},
+  keywords = {Covariance matrices,Estimation,Graphical models,High-dimensional statistics,Linear regression,multi-task learning,multiple regression,Sparse matrices,Standards,Vectors}
+}
+
 @article{kaplanNonparametricEstimationIncomplete1958,
   title = {Nonparametric Estimation from Incomplete Observations},
   author = {Kaplan, E. L. and Meier, Paul},
@@ -889,6 +974,13 @@
   langid = {english}
 }
 
+@article{ollierRegressionModelingStratified,
+  title = {Regression Modeling on Stratified Data with the Lasso},
+  author = {Ollier, Edouard and Viallon, Vivian},
+  abstract = {We consider the estimation of regression models on strata defined using a categorical covariate, in order to identify interactions between this categorical covariate and the other predictors. A basic approach requires the choice of a reference stratum. We show that the performance of a penalized version of this approach depends on this arbitrary choice. We propose a refined approach that bypasses this arbitrary choice, at almost no additional computational cost. Regarding model selection consistency, our proposal mimics the strategy based on an optimal and covariate-specific choice for the reference stratum. Results from an empirical study confirm that our proposal generally outperforms the basic approach in the identification and description of the interactions. An illustration is provided on gene expression data.},
+  langid = {english}
+}
+
 @article{parkBayesianLasso2008,
   title = {The Bayesian Lasso},
   author = {Park, Trevor and Casella, George},
@@ -937,6 +1029,22 @@
   archiveprefix = {arXiv},
   langid = {english},
   keywords = {Computer Science - Information Theory,Computer Science - Machine Learning}
+}
+
+@article{postFactorSelectionStructural2013,
+  title = {Factor Selection and Structural Identification in the Interaction {{ANOVA}} Model},
+  author = {Post, Justin B. and Bondell, Howard D.},
+  year = 2013,
+  month = mar,
+  journal = {Biometrics},
+  volume = {69},
+  number = {1},
+  pages = {70--79},
+  issn = {0006-341X},
+  doi = {10.1111/j.1541-0420.2012.01810.x},
+  urldate = {2026-11-21},
+  abstract = {When faced with categorical predictors and a continuous response, the objective of an analysis often consists of two tasks: finding which factors are important and determining which levels of the factors differ significantly from one another. Often times, these tasks are done separately using Analysis of Variance (ANOVA) followed by a post hoc hypothesis testing procedure such as Tukey's Honestly Significant Difference test. When interactions between factors are included in the model the collapsing of levels of a factor becomes a more difficult problem. When testing for differences between two levels of a factor, claiming no difference would refer not only to equality of main effects, but also to equality of each interaction involving those levels. This structure between the main effects and interactions in a model is similar to the idea of heredity used in regression models. This article introduces a new method for accomplishing both of the common analysis tasks simultaneously in an interaction model while also adhering to the heredity-type constraint on the model. An appropriate penalization is constructed that encourages levels of factors to collapse and entire factors to be set to zero. It is shown that the procedure has the oracle property implying that asymptotically it performs as well as if the exact structure were known beforehand. We also discuss the application to estimating interactions in the unreplicated case. Simulation studies show the procedure outperforms post hoc hypothesis testing procedures as well as similar methods that do not include a structural constraint. The method is also illustrated using a real data example.},
+  langid = {english}
 }
 
 @article{ramsayMonotoneRegressionSplines1988,

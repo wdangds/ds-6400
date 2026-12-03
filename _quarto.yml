@@ -32,10 +32,12 @@ book:
         - weeks/09.qmd
         - weeks/10.qmd 
         - weeks/12.qmd
-        - weeks/14.qmd
+        # - weeks/14.qmd
         - weeks/16.qmd 
         - weeks/17.qmd  
         - weeks/18.qmd
+        - weeks/20.qmd
+        - weeks/22.qmd
     - references.qmd
   appendices:
     - appendices/ols-cv-independence.qmd
