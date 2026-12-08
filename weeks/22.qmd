@@ -293,6 +293,7 @@ import numpy as np
 import pandas as pd 
 import matplotlib.pyplot as plt 
 import cvxpy as cp 
+import warnings
 
 from itertools import combinations 
 from sklearn.model_selection import KFold 
@@ -578,6 +579,7 @@ plt.show()
 ### Variable selection, category fusion, and sparsity 
 
 Before introducing particular estimation procedures, we formalize the structures that they are intended to recover. 
+
 
 ::: {#def-active-categorical-predictor}
 
@@ -2056,11 +2058,18 @@ Both therefore belong to the generalized lasso framework of @tibshiraniRegressio
 
 The third method provides an opportunity to investigate a different notion ò sparsity, an alternative category-fusion penalty, or a different model-selection. 
 
+```{python}
+PENALTIES = {"Lasso": penalty_lasso, 
+            "Fusion": penalty_fusion}
+```
+
+
 #### Overview of candidate methods 
 
 The principal candidates relevant to additive categorical regression are drawn from @tutzRegularizedRegressionCategorical2016. 
 
 | Method | Variable selection | Category fusion |
+| --- | --- | --- | 
 | Group lasso | Direct | No | 
 | Generalized group lasso | Direct | No | 
 | Alternative group norms | Direct | Generally no | 
@@ -2080,7 +2089,595 @@ The principal candidates relevant to additive categorical regression are drawn f
 | Predictor-specific trees | Direct | Direct | 
 | Bayesian spike-and-slab fusion | Direct | Fusion | 
 
-These methods families are discussed in @tutzRegularizedRegressionCategorical2016. 
+
+These methods families are discussed in @tutzRegularizedRegressionCategorical2016. The implementations below cover the applicable penalty families and several additional proposed designs. 
+
+#### Groupwise regularization 
+
+##### Classical group lasso 
+
+The group lasso was introduced by @yuanModelSelectionEstimation2006. Let $p_j=K_j-1$ denote the number of unrestricted coefficients in predictor $j$. The group lasso penalty is 
+
+$$
+J_G(\boldsymbol \beta) = \sum_{j=1}^3 \sqrt{p_j} \|\beta_j\|_2.  
+$$
+
+The estimator becomes 
+
+$$
+\hat{\boldsymbol \beta}_G = \arg\min_{\boldsymbol \beta} \left\{\frac{1}{2N} \|\mathbf y - X_c \boldsymbol \beta\|_2^2 + 
+\lambda \sum_{j}\sqrt{p_j}\|\beta_j\|_2.\right\}
+$$
+
+Unlike ordinary lasso, the $L_2$-norm is applied to each categorical coefficient block rather than to individual coefficients. 
+
+::: {#prp-groupwise-sparsity-condition}
+
+Consider the partial residual 
+
+$$
+\mathbf r_j = \mathbf y_c - \sum_{\ell \neq j} X_{\ell, c}\hat \beta_\ell. 
+$$
+
+The zero block is optimal for the $j$-group conidtional on the remaining blocks if and only if 
+
+$$
+\left\| \frac{1}{X_{j, c}^\top \mathbf r_j}\right\| \leq \lambda \sqrt{p_j}
+$${#eq-groupwise-sparisty-condition}
+
+::: 
+
+::: {.proof}
+
+The subdifferential of the Euclidean norm at zero is the closed unit ball, 
+
+$$
+\partial \| \mathbf 0 \|_2 = \{\mathbf u: \| \mathbf u\|_2 \leq 1\}.
+$$
+
+
+Applying the convex optimality condition yields 
+
+$$
+\frac{1}{N} X^\top_{j, c} \mathbf r_j \in \lambda \sqrt{p_j} \partial \| \mathbf 0 \|_2 
+$$
+:::
+
+Under the additional condition of groupwise orthonormality, the blockwise solution is 
+
+$$
+\hat \beta_j = \left(1- \frac{\lambda \sqrt{p_j}}{\|\mathbf z_j\|_2}\right)_+ \mathbf z_j 
+$$
+
+
+where $\mathbf z_j = \frac{1}{N} X_{j, c}^\top \mathbf r_j$. This is the multivariate counterpart of scalar soft thresholding. 
+
+```{python}
+def penalty_group_lasso(beta, Xc, yc, data):
+    return sum(np.sqrt(len(idx)) * cp.norm(beta[idx], 2) for idx in GROUPS.values())
+
+
+PENALTIES["Group Lasso"] = penalty_group_lasso
+```
+
+##### Generalized group lasso 
+
+The classical group lasso depends on the coordinate representation of the coefficients. A more meaningful penalty can be constructed using the norm $\|\beta_j \|_M = \sqrt{\beta_j^\top M_j \beta_j}$ where $M_j$ is a postive-definite matrix. Then following @tutzRegularizedRegressionCategorical2016, 
+
+$$
+J_{GG}(\boldsymbol \beta) = \sum_j \sqrt{p_j}\|\boldsymbol \beta_j \|_{M_j}.  
+$$
+
+A natural choice is $M_j = \frac{1}{N} X_{j,c}^\top X_{j, c}$, then 
+
+$$
+\| \beta_j\|_{M_j} = \frac{1}{\sqrt{N}}\|X_{j, c}\beta_j \|_2,
+$$
+
+so regularization is imposed on the magnitude of the fitted predictor contribution rather than the coordinate-dependent coefficient magnitudes. 
+
+For full-rank groups, if $M_j = Q_j \Lmabda_j Q_j^{\top}$, we may define 
+
+$$
+\tilde X_j = X_{j,c}Q_j \Lambda_j^{-1/2}, \quad \tilde \beta_j = I_{p_j}, \quad \|\beta_j \|_{M_j} = \|\tilde \beta_j\|_2. 
+$$
+
+Thus, generalized group lasso is equivalent to classical group lasso under an appropriate within-group transformation. 
+
+```{python}
+def penalty_generalized_group(beta, Xc, yc, data):
+    n = len(yc)
+    return sum(np.sqrt(len(idx)) * cp.norm(Xc[:, idx] @ beta[idx], 2) / np.sqrt(n) for idx in GROUPS.values())
+
+PENALTIES["Generalized Group Lasso"] = (penalty_generalized_group)
+```
+
+> Equal-category weighting 
+
+Alternatively, one may construct a group penalty using equal weights across all declared category levels. Define 
+
+$$
+E_j=
+\begin{pmatrix}
+\boldsymbol0^\top\\
+I_{p_j}
+\end{pmatrix},
+\qquad
+H_j=
+I_{K_j}
+-
+\frac1{K_j}\boldsymbol1\boldsymbol1^\top.
+$$
+
+Then $E_j\beta_j$ is the complete category-effect vector, and $H_jE_j\beta_j$ is its centered version. We define 
+
+$$
+C_j=
+\frac1{\sqrt{K_j}}H_jE_j.
+$$
+
+Consequently,
+$$
+\|C_j\beta_j\|_2^2
+=
+\frac1{K_j}
+\sum_{r=1}^{K_j}
+(\beta_{jr}-\bar\beta_j)^2.
+$$
+
+This measures variation across category effects symmetrically and avoids privileging the reference category. 
+
+```{python}
+C = {}
+
+for name, K in LEVELS.items():
+    E = np.vstack([np.zeros((1, K - 1)), np.eye(K - 1)])
+    H = (np.eye(K) - np.ones((K, K)) / K)
+    C[name] = H @ E / np.sqrt(K)
+```
+
+```{python}
+def penalty_balanced_group(beta, Xc, yc, data):
+    return sum(np.sqrt(len(idx)) * cp.norm(C[name] @ beta[idx], 2) for name, idx in GROUPS.items())
+
+PENALTIES["Balanced Group Lasso"] = (penalty_balanced_group)
+```
+
+##### Alternative group norms 
+
+The Euclidean norm can be replaced by another $L_q$-norm:
+
+$$
+J_{G,q}(\boldsymbol\beta)
+=
+\sum_j
+\sqrt{p_j}
+\|\beta_j\|_q,
+\quad q>1.
+$$
+
+For example, the $L_{\infty}$-norm produces 
+
+$$
+J_{G, \infty} (\boldsymbol \beta) = \sum_j\sqrt{p_j}\max_r |\beta_{jr}|. 
+$$
+
+These penalties can encourage blockwise selection, athough the shrinkage geometry differs from that of classical group lasso. The $L_\infty$-norm may produce ties among coefficients attaining the group maximum. 
+
+```{python}
+def make_group_norm_penalty(q=2):
+    def penalty(beta, Xc, yc, data):
+        return sum(np.sqrt(len(idx)) * cp.norm(beta[idx], q) for idx in GROUPS.values())
+    return penalty
+```
+
+```{python}
+PENALTIES["Group L3"] = (make_group_norm_penalty(q=3))
+
+PENALTIES["Group Linf"] = (make_group_norm_penalty(q="inf"))
+```
+
+##### Adaptive group lasso 
+
+The group lasso penalizes all coefficient groups according to prespecified group-size weights. Adaptive group lasso instead uses preliminary coefficient estimates to determine their penalty strenghts:
+
+$$
+J_{AG}(\boldysmbol \beta)= \sum_j \frac{\sqrt{p_j}}{\|\tilde \beta_j\|_2 + \delta} \|\beta_j\|_2.
+$$
+
+Here, $\tilde \beta_j$ is a preliminary estimator, and $\delta>0$ is a stabilizing constant. Groups estimated to have small preliminary effects receive stronger penalties. Groups estimated to have large effect receive weaker penalties.
+
+```{python}
+def preliminary_ols(Xc, yc):
+    return np.linalg.lstsq(Xc, yc, rcond=None)[0]
+
+def penalty_adaptive_group(beta, Xc, yc, data):
+    pilot = preliminary_ols(Xc, yc)
+    delta = max(0.05 * np.std(yc), 1e-8)
+    terms = []
+    for idx in GROUPS.values():
+        weight = (np.sqrt(len(idx)) / (np.linalg.norm(pilot[idx]) + delta))
+        terms.append(weight * cp.norm(beta[idx], 2))
+    return sum(terms)
+
+PENALTIES["Adaptive Group Lasso"] = (penalty_adaptive_group)
+```
+
+##### Sparse group lasso 
+
+The sparse group lasso combines groupwise and individual coefficent sparsity:
+
+$$
+J_{SG}(\boldsymbol \beta; \alpha) = (1-\alpha) \sum_j \sqrt{p_j} \|\beta_j\|_2 + \alpha \|\beta\|_1
+$$
+
+
+At $\alpha=0$, the method reduces to group lasso. At $\alpha=1$, it reduces to ordinary lasso. Intermediate values encourage simultaneous exclusion of entire predictors and individual coefficients within retained predictors. For categorical predictors, this still privileges fusion with the reference category. 
+
+```{python}
+def make_sparse_group_penalty(alpha=0.5):
+    def penalty(beta, Xc, yc, data):
+        group = penalty_group_lasso(beta, Xc, yc, data)
+        individual = cp.norm1(beta)
+        return ((1 - alpha) * group + alpha * individual)
+    return penalty
+
+PENALTIES["Sparse Group Lasso"] = (make_sparse_group_penalty(alpha=0.5))
+```
+
+#### Adaptive and alternative fusion penalties 
+
+##### Adaptive nominal fusion 
+
+The nominal fusion penalty uses frequency-based weights. An adaptive version modifies these weights using preliminary estimates of category differences. Following the adaptive formulation discussed by @tutzRegularizedRegressionCategorical2016,
+
+$$
+J_{AF}(\boldsymbol \beta) = \sum_j \sum_{r<s} \tilde w_{rs}^{(j)} |\beta_{jr} -\beta_{js}|, \quad \tilde w_{rs}^{(j)} = \frac{w_{rs}^{(j)}}{|\tilde \beta_{jr}-\tilde \beta_{js}| + \delta}. 
+$$
+
+The preliminary least-squares estiamtes provide information about the apparent magnitude of each difference. A small preliminary difference leads to a large adaptive weight, encouraging fusion. Conversely, a large preliminary difference leads to a smaller weight, reducing the shrinkage imposed on potentially distinct effects. 
+
+```{python}
+def adaptive_fusion_weights(Xc, yc, data, D_matrix=D, pairs=PAIRS, adjacent=False):
+
+    pilot = preliminary_ols(Xc, yc)
+    base = fusion_weights(data, pairs=pairs, adjacent=adjacent)
+    delta = max(0.05 * np.std(yc), 1e-8)
+    differences = np.abs(D_matrix @ pilot)
+    return base / (differences + delta)
+```
+
+```{python}
+def penalty_adaptive_fusion(beta, Xc, yc, data):
+    weights = adaptive_fusion_weights(Xc, yc, data)
+    return cp.norm1(cp.multiply(weights, D @ beta))
+
+PENALTIES["Adaptive Fusion"] = (penalty_adaptive_fusion)
+```
+
+##### Alternative weighting schemes 
+
+The fusion penalty permits different pairwise weighting schemes:
+
+$$
+J_W (\bolsymbol \beta) = \sum_{j} \sum_{r<s}w_{rs}^{(j)} |\beta_{jr} -\beta_{js}|
+$$
+
+One possibility is to assign all category pairs within a predictor the same weight. For example, $w_{rs}^{(j)} =\frac{1}{K_j}$ removes the dependence on empirical category frequencies while retaining an adjustment for the number of levels. A furhter possiility is $w_{rs}^{(j)}=\frac{1}{\binom{K_j}{2}},$ which normalizes by the number of penalized pairwise differences. These particular alternaties are simple weighting designs for the present study.
+
+```{python}
+def make_uniform_fusion_penalty(scheme="levels"):
+    if scheme == "levels":
+        weights = np.array([1 / LEVELS[name] for name, r, s in PAIRS])
+    elif scheme == "pairs":
+        weights = np.array([2 / (LEVELS[name] * (LEVELS[name] - 1)) for name, r, s in PAIRS])
+    elif scheme == "unweighted":
+        weights = np.ones(len(PAIRS))
+    else:
+        raise ValueError("Unknown weighting scheme.")
+
+    def penalty(beta, Xc, yc, data):
+        return cp.norm1(cp.multiply(weights, D @ beta))
+    return penalty
+
+PENALTIES["Uniform Fusion"] = (make_uniform_fusion_penalty("levels"))
+
+PENALTIES["Pair-Normalized Fusion"] = (make_uniform_fusion_penalty("pairs"))
+
+PENALTIES["Unweighted Fusion"] = (make_uniform_fusion_penalty("unweighted"))
+```
+
+#### Methods for ordered categorical predictors 
+
+##### Ordinal fusion 
+
+For an ordered categorical predictor, the penalty can be restricted to differences between adjacent categories:
+
+$$
+J_{OF}(\boldsymbol \beta) = \sum_j \sum_{r=2}^{K_j} w_r^{(j)} |\beta_{jr} -\beta_{j, r-1}|
+$$
+
+The penalty directly encourages step-function estimates across the ordered category levels. The number of penalized differences is reduce from $\sum_j \binom{K_j}{2}$=238 to $\sum_{j}(K_j-1)$=30. 
+
+```{python}
+D_ADJ, PAIRS_ADJ = (make_difference_matrix(adjacent=True))
+
+def penalty_ordinal_fusion(beta, Xc, yc, data
+):
+    weights = fusion_weights(data, pairs=PAIRS_ADJ, adjacent=True)
+
+    return cp.norm1(cp.multiply(weights, D_ADJ @ beta))
+
+PENALTIES["Ordinal Fusion"] = (penalty_ordinal_fusion)
+```
+
+##### Adaptive ordinal fusion 
+
+An adaptive extension uses 
+
+$$
+J_{\text{AOF}} (\boldsymbol \beta) = \sum_j \sum_{r=2}^{K_j} \frac{w_r^{(j)}}{|\tilde \beta_{jr} = \tilde \beta_{j, r-1}| +\delta} |\beta_{jr} -\beta_{j, r-1}|
+$$
+
+The adaptive mechanism is identical to nominal adaptive fusion, except that the difference matrix only contains adjacent differences. 
+
+
+```{python}
+def penalty_adaptive_ordinal(beta, Xc, yc, data):
+    weights = adaptive_fusion_weights(Xc, yc, data, D_matrix=D_ADJ, pairs=PAIRS_ADJ, adjacent=True)
+    return cp.norm1(cp.multiply(weights, D_ADJ @ beta))
+
+PENALTIES["Adaptive Ordinal Fusion"] = (penalty_adaptive_ordinal)
+```
+
+##### Quadratic difference smoothing 
+
+We introduce the quadratic difference penalty
+
+$$
+J_{QD}(\boldsymbol \beta) = \sum_j \sum_{r=2}^{K_j}(\beta_{jr} - \beta_{j, r-1})^2. 
+$$
+
+Equivalently, 
+
+$$
+J_{QD}(\boldsymbol \beta)  = \D_{\text{adj}} \boldsymbol \beta\|_2^2.
+$$
+
+The estimator satisfies 
+
+$$
+\hat \beta = \arg\min_\beta \left\{\frac{1}{2N} \|\mathbf y_c - X_c \boldsymbol \beta\|_2^2 +\lambda \beta^\top D_{\text{adj}}^\top D_{\text{adj}}\beta\right \}. 
+$$
+
+Differentiating gives 
+
+$$
+-\boldsymbol g + G\hat \beta + 2\lambda D_{\text{adj}}^\top D_{\text{adj}}\hat \beta = 0 \implies \hat \beta = (G+ 2\lambda D_{adj}^\top D_{\text{adj}})^{-1} \mathbf g, 
+$$
+
+whenever the matrix is invertible.
+
+Unlike the absolute-difference penalty, the quadratic difference penalty is differentiable at zero. It therefore encourages smoothness rather than the fusion. 
+
+```{python}
+def penalty_quadratic_difference(beta, Xc, yc, data):
+    return cp.sum_squares(D_ADJ @ beta)
+
+PENALTIES["Quadratic Differences"] = (penalty_quadratic_difference)
+```
+
+Higher-order differences can also be constructed. For example, the second order difference penalty is 
+
+$$
+J_{QD, 2} (\boldsymbol \beta) = \sum_j \sum_{r=3}^{K_j} (\beta_{jr} - 2 \beta_{j, r-1} + \beta_{j, r-2})^2. 
+$$
+
+This encourages category effects to follow approximately linear trends over an ordered category scale. 
+
+```{python}
+def make_higher_difference_matrix(order=2):
+    rows = []
+    for name, K in LEVELS.items():
+        E = np.vstack([np.zeros((1, K - 1)), np.eye(K - 1)])
+        local = np.diff(E, n=order, axis=0)
+        block = np.zeros((local.shape[0], P))
+        block[:, GROUPS[name]] = local
+        rows.append(block)
+
+    return np.vstack(rows)
+```
+
+```{python}
+D_SECOND = make_higher_difference_matrix(order=2)
+
+def penalty_second_difference(beta, Xc, yc, data):
+    return cp.sum_squares(D_SECOND @ beta)
+
+PENALTIES["Second Differences"] = (penalty_second_difference)
+
+```
+
+##### Groupwise difference smoothing 
+
+A group-selection penalty can also be applied to adjacent differences:
+
+$$
+J_{GD}(\boldsymbol \beta) = \sum_{j} \sqrt{p_j} \|D_{j, \text{adj}} \beta_j \|_2. 
+$$
+
+This combines variable selection with smoothing of the category-effect sequence. If all adjacent differences become zero, all category effects are equal and the predictor is excluded. However, within a retained preditor, individual differences are not estimated as zero. 
+
+```{python}
+def adjacent_blocks():
+    return {name: D_ADJ[[i for i, pair in enumerate(PAIRS_ADJ) if pair[0] == name]] for name in LEVELS}
+
+D_ADJ_BLOCKS = adjacent_blocks()
+```
+
+```{python}
+def penalty_group_difference(beta, Xc, yc, data):
+    return sum(np.sqrt(K - 1)* cp.norm(D_ADJ_BLOCKS[name] @ beta, 2) for name, K in LEVELS.items())
+
+PENALTIES["Group Differences"] = (penalty_group_difference)
+```
+
+A sparse-group extension adds an absolute-difference penalty:
+
+$$
+J_{\text{SGD}} = (1-\alpha)J_{\text{GD}} + \alpha J_{\text{OF}}
+$$
+
+```{python}
+def penalty_sparse_group_difference(beta, Xc, yc, data):
+    group = penalty_group_difference(beta, Xc, yc, data)
+    individual = penalty_ordinal_fusion(beta, Xc, yc, data)
+
+    return 0.5 * group + 0.5 * individual
+
+PENALTIES["Sparse Group Differences"] = (penalty_sparse_group_difference)
+```
+
+
+##### Cooperative lasso 
+
+The cooperative lasso encourages coeffcients within groups to have coherent signs. Applied to adjacent category differences, it encourages monotonic effect functions. 
+
+Let 
+
+$$
+d_j = D_{j, \text{adj}}\beta_j
+$$
+
+and define its positive and negative parts:
+
+$$
+(d_j)_+ = \max(d_j, 0), \quad (d_j)_{-} = \max(-d_j, 0). 
+$$
+
+The penalty is 
+
+$$
+J_C(\boldsymbol) = \sum_j \sqrt{p_j} [\|(d_j)_+\|_2 + \|(d_j)_{-}\|_2].
+$$
+
+This encourages sign cohenrence among adjacent differences without imposing monotonicity as a strict constraint.
+
+```{python}
+def penalty_cooperative(beta, Xc, yc, data):
+
+    terms = []
+    for name, K in LEVELS.items():
+        difference = (D_ADJ_BLOCKS[name] @ beta)
+        terms.append(np.sqrt(K - 1) * (cp.norm(cp.pos(difference), 2) + cp.norm(cp.neg(difference), 2)))
+    return sum(terms)
+
+PENALTIES["Cooperative Lasso"] = (penalty_cooperative)
+```
+
+#### Proposed hybrid penalties 
+
+The individual penalties discussed above can be regarded as components of a more general structured regularization framework. The following combinations are proposed for this simulation, motivated by the discussion of combined penalties in @tutzRegularizedRegressionCategorical2016.
+
+##### Combined group selection and cateogry fusion 
+
+The group lasso directly targets variable selection, whereas nominal fusion directly targets equality between category effects. We can therefore combine both structures:
+
+$$
+J_{GF}(\boldsymbol \beta; \alpha)=(1-\alpha)\sum_j \sqrt{p_j}\|\beta_j\|_{M_j}+ \alpha \sum_j \sum_{r<s}w_{rs}^{(j)}|\beta_{jr}-\beta_{js}|
+$$
+
+The full optimization problem becomes 
+
+$$
+\hat \beta = \arg\min_\beta \left\{L_c(\beta) + \lambda (1-\alpha)J_{GG}(\beta) + \lambda \alpha J_F(\beta)\right\}
+$$
+
+::: {#thm-convexity-of-the-combined-penalty}
+
+## Convexity of the combined penalty
+
+If $J_1$ and $J_2$ are convex penalty functions, then $J_\alpha = (1-\alpha)J_1 + \alpha J_2$ is convex for all $\alpha \in [0,1]$
+
+:::
+
+::: {.proof}
+
+For arbitrary coefficient vectors $\boldsymbol \beta$, $\boldsymbol \theta$ and $u\in [0, 1]$, convexity of each component gives 
+
+$$
+J_k (u\boldsymbol \beta +(1-u)\boldsymbol \theta) \leq uJ_k (\boldsymbol \beta) + (1-u )J_k(\boldsymbol \theta).
+$$
+
+
+Multiplying these inequalies by their nonnegative weights and adding them proves the result. 
+:::
+
+Since both generalized group lasso and nominal fusion are convex, the proposed combined estimator can be computed using the existing solver. 
+
+> Implementation with penalty-scale normalization 
+
+A complication is that the group and fusion penalties may have different magnitudes. To make $\alpha$ more interpretable, define training-dependent normalizde penalties:
+
+$$
+\overline J_G(\boldsymbol \beta) = \frac{J_G(\boldsymbol \beta)}{J_G (\tilde \boldsymbol \beta) + \delta}, \quad overline J_F(\boldsymbol \beta) = \frac{J_F(\boldsymbol \beta)}{J_F (\tilde \boldsymbol \beta) + \delta}
+$$
+
+Then use 
+
+$$
+J_\alpha = (1-\alpha) \overline J_G + \alpha J_F
+$$
+
+Both components are approximately one at the preliminary estimate, which places them on comparable scales. 
+
+```{python}
+def make_group_fusion_penalty(alpha=0.5):
+    def penalty(beta, Xc, yc, data):
+        pilot = preliminary_ols(Xc, yc)
+        group = penalty_balanced_group(beta, Xc, yc, data)
+        fusion = penalty_fusion(beta, Xc, yc, data)
+        beta.value = pilot
+        group_scale = max(float(group.value), 1e-8)
+        fusion_scale = max(float(fusion.value), 1e-8)
+        return ((1 - alpha) * group / group_scale + alpha * fusion / fusion_scale)
+    return penalty
+
+PENALTIES["Group Fusion"] = (make_group_fusion_penalty(alpha=0.5))
+```
+
+##### Fusion combined with ridge stabilization 
+
+A second proposed approach combines the fusion penalty with a quadratic penalty:
+
+$$
+J_{FR} (\beta; \alpha) \alpha J_F(\beta) +(1-\alpha) \sum_j \|C_j \beta_j \|_2^2. 
+$$
+
+The fusion component encourages exact equality, while the quadratic component stabilizes the estimates. Using $C_j$ rather than the original coefficient vector makes the quadratic compoentn symmetric across category levels. For $0\leq \alpha <1$, the quadratic term also contributes strict convexity because the balanced group transformations $C_j$ have full column rank. 
+
+```{python}
+def make_fusion_ridge_penalty(alpha=0.5):
+    def penalty(beta, Xc, yc, data):
+        pilot = preliminary_ols(Xc, yc)
+        fusion = penalty_fusion(beta, Xc, yc, data)
+
+        ridge = sum(cp.sum_squares(C[name] @ beta[idx]) for name, idx in GROUPS.items())
+        beta.value = pilot
+        fusion_scale = max(float(fusion.value), 1e-8)
+        ridge_scale = max(float(ridge.value), 1e-8)
+
+        return (alpha * fusion / fusion_scale + (1 - alpha) * ridge / ridge_scale)
+    return penalty
+
+PENALTIES["Fusion Ridge"] = (make_fusion_ridge_penalty(alpha=0.5))
+```
+
+
+
+
+
+
 
 
 ## Computational estimation and tuning parameter selection 
@@ -2207,13 +2804,6 @@ This spans strong and weak regularization regimes. Because $s_J$ is computed sep
 
 ### Implementation of the common estimator 
 
-First, we register the two established penalty functions.
-
-```{python}
-PENALTIES = {"Lasso": penalty_lasso, 
-            "Fusion": penalty_fusion}
-```
-
 #### Training quantities 
 
 ```{python}
@@ -2271,17 +2861,33 @@ The small positive constants prevent division by zero in degenerate training sam
 
 ```{python}
 def solve_problem(problem):
-    problem.solve(solver = cp.CLARABEL, 
-                warm_start=True,
-                tol_gap_abs = 1e-9, 
-                tol_gap_rel = 1e-9, 
-                tol_feas = 1e-9, 
-                max_iter=500)
-    if problem.status != cp.OPTIMAL:
+    settings = {
+        "solver": cp.CLARABEL,
+        "tol_gap_abs": 1e-8,
+        "tol_gap_rel": 1e-8,
+        "tol_feas": 1e-8,
+        "max_iter": 500
+    }
+
+    problem.solve(warm_start=True, **settings)
+
+    # Retry borderline path solutions without the warm-start state.
+    if problem.status == cp.OPTIMAL_INACCURATE:
+        problem.solve(warm_start=False, **settings)
+
+    if problem.status == cp.OPTIMAL_INACCURATE:
+        warnings.warn(
+            "Using an OPTIMAL_INACCURATE solution after a cold retry.",
+            RuntimeWarning,
+            stacklevel=2
+        )
+    elif problem.status != cp.OPTIMAL:
         raise RuntimeError(f"Optimization status: {problem.status}")
 ```
 
-Using a strict convergence check prevents numerical optimization failures from being silently interpreted as successful model fits. 
+An `OPTIMAL_INACCURATE` result is retried from a cold start before it is accepted
+with a warning. All other nonoptimal statuses remain fatal, preventing genuine
+optimization failures from being silently interpreted as successful model fits.
 
 #### Regularization-path estimation 
 
@@ -3007,7 +3613,28 @@ To preserve the independence of the evaluation stage, separate random number str
 
 ```{python}
 METHODS = ["Lasso", 
-            "Fusion"]
+            "Fusion", 
+            "Group Lasso", 
+            "Generalized Group Lasso", 
+            "Balanced Group Lasso", 
+            "Group L3",
+            "Group Linf", 
+            "Adaptive Group Lasso", 
+            "Sparse Group Lasso",
+            "Adaptive Fusion", 
+            "Uniform Fusion", 
+            "Pair-Normalized Fusion",
+            "Unweighted Fusion",
+            "Ordinal Fusion",
+            "Adaptive Ordinal Fusion",
+            "Quadratic Differences", 
+            "Second Differences", 
+            "Group Differences",
+            "Sparse Group Differences",
+            "Cooperative Lasso", 
+            "Group Fusion", 
+            "Fusion Ridge"
+            ]
 N_JOBS = 4
 ```
 
@@ -3134,6 +3761,90 @@ $$
 
 Thus, estimated recovery proportions typically have MC uncertainty of no more than approximately 2.24% points in SE terms. 
 
+#### Layouts that adapt to the methods
+
+All comparisons use the methods present in `results`, in their order of appearance.
+Adding or removing a method adds or removes a row; figure heights grow with the
+number of methods. Co-fusion matrices use at most three panels per row, including
+the population reference, with unused panels hidden.
+
+```{python}
+from textwrap import fill
+from matplotlib.ticker import PercentFormatter
+
+
+def method_order(results):
+    methods = results["Method"].dropna().drop_duplicates().tolist()
+    if not methods:
+        raise ValueError("No methods are available to plot.")
+    return methods
+
+
+def method_labels(methods):
+    return [fill(str(method), width=24) for method in methods]
+
+
+def comparison_height(methods):
+    # Allow extra space for names that wrap onto multiple lines.
+    lines = sum(label.count("\n") + 1 for label in method_labels(methods))
+    return max(3.0, 1.2 + 0.32 * lines)
+
+
+def label_method_rows(ax, methods):
+    ax.set_yticks(np.arange(len(methods)), method_labels(methods), fontsize=10)
+    ax.set_ylim(len(methods) - 0.5, -0.5)
+    ax.tick_params(axis="y", length=0)
+
+
+def plot_method_heatmap(table, title, colorbar_label, percent=False):
+    fig, ax = plt.subplots(
+        figsize=(9.5, comparison_height(table.index)), layout="constrained"
+    )
+    im = ax.imshow(table.to_numpy(), aspect="auto", cmap="Blues", vmin=0, vmax=1)
+    label_method_rows(ax, table.index)
+    ax.set_xticks(np.arange(len(table.columns)), table.columns, fontsize=10)
+    ax.set_title(title, pad=14)
+    for row, values in enumerate(table.to_numpy()):
+        for col, value in enumerate(values):
+            if np.isfinite(value):
+                text = f"{value:.0%}" if percent else f"{value:.2f}"
+                ax.text(col, row, text, ha="center", va="center", fontsize=9,
+                        color="white" if value > 0.55 else "#202020")
+    fig.colorbar(im, ax=ax, fraction=0.035, pad=0.03, label=colorbar_label)
+    plt.show()
+
+
+def plot_metric_intervals(results, metrics, title, references=None, limits=None,
+                          probability=False):
+    """One column per metric; dots are means, bars are ±1.96 MCSE."""
+    methods = method_order(results)
+    grouped = results.groupby("Method", sort=False)[list(metrics)]
+    means = grouped.mean().reindex(methods)
+    mcse = (grouped.std() / np.sqrt(grouped.count())).reindex(methods)
+    fig, axes = plt.subplots(
+        1, len(metrics), figsize=(9.5, comparison_height(methods)),
+        sharey=True, squeeze=False, layout="constrained"
+    )
+    for ax, (metric, label) in zip(axes.flat, metrics.items()):
+        # A single replication has no estimable MCSE; show its mean alone.
+        ax.errorbar(means[metric], np.arange(len(methods)),
+                    xerr=1.96 * mcse[metric].fillna(0), fmt="o", color="#287a8e",
+                    markersize=4, capsize=2, linewidth=1)
+        if references is not None and metric in references:
+            ax.axvline(references[metric], linestyle="--", color="#666666", linewidth=1)
+        if limits is not None and metric in limits:
+            ax.set_xlim(*limits[metric])
+        if probability:
+            ax.xaxis.set_major_formatter(PercentFormatter(1))
+        ax.set_title(fill(label, 22), fontsize=11)
+        ax.set_xlabel("Mean ± 1.96 MCSE", fontsize=10)
+        ax.grid(axis="x", alpha=0.2)
+        ax.set_axisbelow(True)
+    label_method_rows(axes[0, 0], methods)
+    fig.suptitle(title, fontsize=13)
+    plt.show()
+```
+
 #### Summary table 
 
 ```{python}
@@ -3162,7 +3873,7 @@ def make_summary_table(results):
     means = grouped.mean()
     mcse = (grouped.std() / np.sqrt(grouped.count()))
     formatted = (means.round(3).astype(str)+ " ± " + mcse.round(3).astype(str))
-    return formatted.T
+    return formatted
 ```
 
 ```{python}
@@ -3170,7 +3881,27 @@ summary = make_summary_table(results)
 
 from IPython.display import display
 
-display(summary.style.set_caption("Simulation Performance: Mean ± Monte Carlo SE"))
+summary_sections = {
+    "Prediction": {
+        "Test_MSE": "Test MSE", "ISE": "ISE", "Population_Risk": "Population risk"
+    },
+    "Variable selection": {
+        "Exact_Selection": "Exact selection", "Select_X1": "Select X1",
+        "Select_X2": "Select X2", "Select_X3": "Select X3"
+    },
+    "Category fusion": {
+        "ARI_X2": "ARI (X2)", "Fusion_Precision": "Precision",
+        "Fusion_Recall": "Recall", "Fusion_F1": "F1"
+    },
+    "Recovery and complexity": {
+        "Exact_Fusion": "Exact fusion", "Exact_Structure": "Exact structure",
+        "Groups_X2": "Groups (X2)", "Model_Dimension": "Dimension"
+    }
+}
+for section, columns in summary_sections.items():
+    display(summary[list(columns)].rename(columns=columns).style
+            .set_caption(f"{section}: Mean ± Monte Carlo SE")
+            .set_properties(**{"font-size": "0.85em"}))
 ```
 
 #### Paried comparisons 
@@ -3206,10 +3937,12 @@ def paired_comparison(results, metric, method_a, method_b):
 ```
 
 ```{python}
-paired_comparison(results,
-    metric="ARI_X2",
-    method_a="Fusion",
-    method_b="Lasso")
+comparison_methods = method_order(results)
+if len(comparison_methods) >= 2:
+    display(paired_comparison(results,
+        metric="ARI_X2",
+        method_a=comparison_methods[1],
+        method_b=comparison_methods[0]))
 ```
 
 ### Predictive performance 
@@ -3217,21 +3950,27 @@ paired_comparison(results,
 The first empirical comparison concerns the ability of each method to estimate the conditional expectation and generalize to unseen observations. The distribution of independent test MSE across replications provides information about typical predictive performance and variability. 
 
 ```{python}
-def plot_metric_boxplot(results, metric, ylabel, title,reference=None):
-
-    methods = results["Method"].unique()
-    values = [results.loc[results["Method"] == method,metric].to_numpy() for method in methods]
-
-    fig, ax = plt.subplots(figsize=(8, 4.5))
-    ax.boxplot(values, patch_artist=True, showmeans=True)
-    ax.set_xticks(np.arange(1, len(methods) + 1), methods)
+def plot_metric_boxplot(results, metric, ylabel, title, reference=None):
+    methods = method_order(results)
+    values = [results.loc[results["Method"] == method, metric].dropna().to_numpy()
+              for method in methods]
+    fig, ax = plt.subplots(
+        figsize=(9.5, comparison_height(methods)), layout="constrained"
+    )
+    ax.boxplot(values, orientation="horizontal", positions=np.arange(len(methods)),
+               patch_artist=True, showmeans=True, widths=0.55,
+               boxprops={"facecolor": "#d8ebef"},
+               medianprops={"color": "#15576b"},
+               meanprops={"marker": "D", "markerfacecolor": "#287a8e",
+                          "markeredgecolor": "#287a8e", "markersize": 4},
+               flierprops={"markersize": 2, "alpha": 0.3})
+    label_method_rows(ax, methods)
     if reference is not None:
-        ax.axhline(reference, linestyle="--",color="black", label="Population benchmark")
-        ax.legend()
-    ax.set_ylabel(ylabel)
-    ax.set_title(title)
-    ax.grid(axis="y", alpha=0.2)
-    plt.tight_layout()
+        ax.axvline(reference, linestyle="--", color="#666666", linewidth=1)
+    ax.set_xlabel(ylabel)
+    ax.set_title(title + "\nDiamond = mean; dashed line = population benchmark", fontsize=12)
+    ax.grid(axis="x", alpha=0.2)
+    ax.set_axisbelow(True)
     plt.show()
 ```
 
@@ -3262,21 +4001,12 @@ To invetigate whether the procedures identify the relevant categorical predictor
 
 ```{python}
 def plot_selection_frequencies(results):
-
-    table = (results.groupby("Method", sort=False)[
-            ["Select_X1", "Select_X2", "Select_X3"]
-        ].mean().T)
-    table.index = ["$X_1$", "$X_2$", "$X_3$"]
-    ax = table.plot(kind="bar", figsize=(9, 4.5), width=0.75)
-    ax.scatter([0, 1, 2], [0, 1, 0], color="black", marker="D", s=50, zorder=5, label="Ideal selection frequency")
-    ax.set_ylim(0, 1.08)
-    ax.set_ylabel("Selection frequency")
-    ax.set_title("Predictor-Specific Variable Selection")
-    ax.set_xticklabels(table.index, rotation=0)
-    ax.legend()
-    ax.grid(axis="y", alpha=0.2)
-    plt.tight_layout()
-    plt.show()
+    columns = [f"Select_{name}" for name in LEVELS]
+    table = results.groupby("Method", sort=False)[columns].mean()
+    table = table.reindex(method_order(results))
+    table.columns = [f"{name}\nIdeal: {int(name in TRUE_ACTIVE)}" for name in LEVELS]
+    return plot_method_heatmap(table, "Predictor-Specific Variable Selection",
+                               "Selection frequency", percent=True)
 ```
 
 ```{python}
@@ -3296,20 +4026,17 @@ plot_metric_boxplot(
     reference=1)
 ```
 
-We additionally compare fusion precision, recall, and F1. 
+We additionally compare fusion precision, recall, and F1 in aligned panels.
+Dots show averages and bars show approximate 95% Monte Carlo intervals
+(mean ± 1.96 MCSE).
 ```{python}
-fusion_summary = (results.groupby("Method", sort=False)[
-        ["Fusion_Precision", "Fusion_Recall", "Fusion_F1"]].mean().T)
-
-fusion_summary.index = ["Precision", "Recall", "F1"]
-ax = fusion_summary.plot(kind="bar", figsize=(9, 4.5), width=0.75)
-ax.set_ylim(0, 1.05)
-ax.set_ylabel("Average performance")
-ax.set_title("Pairwise Category-Fusion Performance")
-ax.set_xticklabels(fusion_summary.index, rotation=0)
-ax.grid(axis="y", alpha=0.2)
-plt.tight_layout()
-plt.show()
+fusion_metrics = {
+    "Fusion_Precision": "Precision", "Fusion_Recall": "Recall", "Fusion_F1": "F1"
+}
+plot_metric_intervals(
+    results, fusion_metrics, "Pairwise Category-Fusion Performance",
+    limits={metric: (-0.05, 1.05) for metric in fusion_metrics}
+)
 ```
 
 ### Co-fusion probability matrices 
@@ -3332,8 +4059,8 @@ def cofusion_matrix(partitions):
 ```
 
 ```{python}
-def plot_cofusion_heatmaps(results, variable="X2"):
-    methods = results["Method"].unique()
+def plot_cofusion_heatmaps(results, variable="X2", ncols=3):
+    methods = method_order(results)
     truth = TRUE_PARTITIONS[variable]
     true_matrix = (truth[:, None] == truth[None, :]).astype(float)
 
@@ -3344,15 +4071,25 @@ def plot_cofusion_heatmaps(results, variable="X2"):
         matrices.append(cofusion_matrix(partitions))
         titles.append(method)
     K = LEVELS[variable]
-    fig, axes = plt.subplots(1, len(matrices), figsize=(3.6 * len(matrices), 4), constrained_layout=True)
-    for ax, matrix, title in zip(axes, matrices, titles):
+    ncols = min(ncols, len(matrices))
+    nrows = (len(matrices) + ncols - 1) // ncols
+    fig, axes = plt.subplots(
+        nrows, ncols, figsize=(3.2 * ncols, 3.5 * nrows),
+        squeeze=False, layout="constrained"
+    )
+    for i, (ax, matrix, title) in enumerate(zip(axes.flat, matrices, titles)):
         im = ax.imshow(matrix, cmap="viridis", vmin=0,vmax=1)
-        ax.set_title(title)
-        ax.set_xticks(range(K), range(1, K + 1))
-        ax.set_yticks(range(K), range(1, K + 1))
+        ax.set_title(fill(str(title), 24), fontsize=11)
+        ax.set_xticks(range(K), range(1, K + 1), fontsize=8)
+        ax.set_yticks(range(K), range(1, K + 1), fontsize=8)
         ax.set_xlabel("Category")
-    axes[0].set_ylabel("Category")
-    fig.colorbar(im, ax=axes, shrink=0.75, label="Probability of fusion")
+        if i % ncols == 0:
+            ax.set_ylabel("Category")
+    for ax in axes.flat[len(matrices):]:
+        ax.set_visible(False)
+    fig.suptitle(f"Co-fusion Probabilities: {variable}", fontsize=13)
+    fig.colorbar(im, ax=list(axes.flat), fraction=0.025, pad=0.02,
+                 aspect=40, label="Probability of fusion")
     plt.show()
 ```
 
@@ -3365,32 +4102,30 @@ plot_cofusion_heatmaps(results, variable="X2")
 @prp-model-dimension-after-category-fusion established that the number of distinct category effects determines the dimension of the equality-constrained additive model. The true model contains four distinct effects for $X_2$. We therefore examine the empirical distribution of the number of recovered groups. 
 
 ```{python}
-counts = pd.crosstab(results["Groups_X2"], results["Method"], normalize="columns")
-counts = counts.reindex(range(1, 11), fill_value=0)
-ax = counts.plot(kind="bar", figsize=(9, 4.5))
-ax.axvline(3, color="black", linestyle="--", label="True number of groups")
-ax.set_xticklabels(range(1, 11), rotation=0)
-ax.set_xlabel("Number of estimated category groups")
-ax.set_ylabel("Proportion of replications")
-ax.set_title("Recovered Category Complexity")
-ax.legend()
-ax.grid(axis="y", alpha=0.2)
-plt.tight_layout()
-plt.show()
+def plot_group_counts(results, variable="X2"):
+    counts = pd.crosstab(results["Method"], results[f"Groups_{variable}"], normalize="index")
+    counts = counts.reindex(index=method_order(results),
+                            columns=range(1, LEVELS[variable] + 1), fill_value=0)
+    true_groups = len(np.unique(TRUE_PARTITIONS[variable]))
+    counts.columns = [f"{count}\n(true)" if count == true_groups else str(count)
+                      for count in counts.columns]
+    return plot_method_heatmap(
+        counts, f"Recovered Category Complexity: {variable}\nNumber of estimated groups",
+        "Proportion of replications", percent=True
+    )
+
+
+plot_group_counts(results)
 ```
 
 ```{python}
 def plot_exact_recovery(results):
-    recovery = (results.groupby("Method", sort=False)[["Exact_Selection", "Exact_Fusion", "Exact_Structure"]].mean().T)
-    recovery.index = ["Variable selection", "Category fusion", "Complete recovery"]
-    ax = recovery.plot(kind="bar", figsize=(10, 4.5))
-    ax.set_ylim(0, 1.05)
-    ax.set_ylabel("Exact recovery probability")
-    ax.set_title("Exact Recovery of Population Structure")
-    ax.set_xticklabels(recovery.index, rotation=0)
-    ax.grid(axis="y", alpha=0.2)
-    plt.tight_layout()
-    plt.show()
+    metrics = {"Exact_Selection": "Variable selection", "Exact_Fusion": "Category fusion",
+               "Exact_Structure": "Complete recovery"}
+    return plot_metric_intervals(
+        results, metrics, "Exact Recovery of Population Structure",
+        limits={metric: (-0.05, 1.05) for metric in metrics}, probability=True
+    )
 ```
 
 ```{python}
@@ -3399,22 +4134,18 @@ plot_exact_recovery(results)
 
 ### Relationship between prediction and structural recovery 
 
+Aligned panels place prediction risk and partition recovery on the same method
+rows, so every method remains identifiable without a large color legend.
+Lower prediction risk and higher ARI are preferable. Bars show mean ± 1.96 MCSE;
+the dashed lines mark the population benchmarks of risk 1 and ARI 1.
+
 ```{python}
 def plot_prediction_structure(results):
-    fig, ax = plt.subplots(figsize=(8, 5))
-    for method, data in results.groupby("Method", sort=False):
-        mse = data["Population_Risk"]
-        ari = data["ARI_X2"]
-        n = len(data)
-        ax.errorbar(mse.mean(), ari.mean(), xerr=mse.std(ddof=1) / np.sqrt(n), yerr=ari.std(ddof=1) / np.sqrt(n), fmt="o", markersize=9, capsize=4, label=method)
-    ax.axvline(1, linestyle="--", color="black", alpha=0.6)
-    ax.set_xlabel("Population prediction risk")
-    ax.set_ylabel("Mean adjusted Rand index")
-    ax.set_title("Prediction versus Structural Recovery")
-    ax.legend()
-    ax.grid(alpha=0.2)
-    plt.tight_layout()
-    plt.show()
+    return plot_metric_intervals(
+        results, {"Population_Risk": "Population prediction risk", "ARI_X2": "Adjusted Rand index"},
+        "Prediction versus Structural Recovery",
+        references={"Population_Risk": 1, "ARI_X2": 1}
+    )
 ```
 
 ```{python}
