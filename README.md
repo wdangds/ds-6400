@@ -85,6 +85,18 @@ quarto render
 
 The GitHub Pages workflow publishes the rendered `_book` directory. After changing content, render locally, commit the source files and `_book`, then push to `main`.
 
+For Week 23 edits, render the chapter directly to execute the current source and regenerate its tables and plots:
+
+```bash
+quarto render weeks/23.qmd
+```
+
+Week 23 reuses its saved simulation results in `weeks/categorical_simulation*_results.pkl`, so updating plots does not rerun the full simulations. Avoid `--use-freezer` when regenerating changed plots: frozen execution output can still contain the earlier plots and text. If you change the data generation, estimators, tuning settings, or seeds, deliberately refresh the simulation results:
+
+```bash
+REFRESH_WEEK23_SIMULATIONS=1 quarto render weeks/23.qmd
+```
+
 This renders HTML by default. To build the PDF version separately:
 
 ```bash

@@ -70,8 +70,10 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import cvxpy as cp
 import warnings
+import os
 
 from itertools import combinations
+from pathlib import Path
 from sklearn.model_selection import KFold
 from sklearn.metrics import adjusted_rand_score
 ```
@@ -83,6 +85,7 @@ N_TEST = 2000
 N_FOLDS = 5
 
 SEED = 6400
+REFRESH_WEEK23_SIMULATIONS = os.getenv("REFRESH_WEEK23_SIMULATIONS") == "1"
 
 LEVELS = {"X1": 3,
           "X2": 10,
@@ -1342,14 +1345,12 @@ $$
 convex optimization solves.
 
 ```{python}
-results = run_simulation_parallel(datasets,
-     METHODS,
-     n_jobs=4,
-     seed=SEED + 1)
-```
-
-```{python}
-results.to_pickle("categorical_simulation_results.pkl")
+if REFRESH_WEEK23_SIMULATIONS or not Path("categorical_simulation_results.pkl").is_file():
+    results = run_simulation_parallel(datasets,
+         METHODS,
+         n_jobs=4,
+         seed=SEED + 1)
+    results.to_pickle("categorical_simulation_results.pkl")
 ```
 
 ```{python}
@@ -1967,8 +1968,9 @@ def run_simulation2(datasets, methods, n_jobs=N_JOBS, seed=SEED + 3):
 ```
 
 ```{python}
-results2 = run_simulation2(datasets2, METHODS, seed=SEED + 3)
-results2.to_pickle("categorical_simulation2_results.pkl")
+if REFRESH_WEEK23_SIMULATIONS or not Path("categorical_simulation2_results.pkl").is_file():
+    results2 = run_simulation2(datasets2, METHODS, seed=SEED + 3)
+    results2.to_pickle("categorical_simulation2_results.pkl")
 ```
 
 ```{python}
