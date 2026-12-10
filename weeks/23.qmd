@@ -97,9 +97,7 @@ TRUE_MEANS = np.array([
 
 ```{python}
 #| code-fold: true
-def generate_dataset(n=200, rng=None):
-    if rng is None:
-        rng = np.random.default_rng()
+def generate_dataset(n, rng):
     # generate categorical predictor
     predictors = {name: rng.integers(1, K+1, size=n) for name, K in LEVELS.items()}
 
@@ -594,14 +592,11 @@ def fusion_weights(data, pairs=PAIRS, adjacent=False):
         nr = counts[name][r]
         ns = counts[name][s]
 
-        # keep every penalty weight positive
-        frequency = max(nr + ns, 1) / n
+        frequency = (nr + ns) / n
         divisor = 2 if adjacent else K
         weights.append(np.sqrt(frequency)/divisor)
     return np.asarray(weights)
 ```
-
-The replacement of a zero combined frequency by one is a small numerical safeguard introduced for this simulation. It ensures positive weights even when both categories are absent from a training fold.
 
 ```{python}
 #| code-fold: true
@@ -660,7 +655,7 @@ def adaptive_fusion_weights(Xc, yc, data, D_matrix=D, pairs=PAIRS, adjacent=Fals
 
     pilot = preliminary_ols(Xc, yc)
     base = fusion_weights(data, pairs=pairs, adjacent=adjacent)
-    delta = max(0.05 * np.std(yc), 1e-8)
+    delta = 0.05 * np.std(yc)
     differences = np.abs(D_matrix @ pilot)
     return base / (differences + delta)
 
@@ -724,7 +719,7 @@ where $t\in \mathcal T$ is a dimensionless regularization multiplier. We use the
 RATIOS = np.geomspace(100, 1e-4, 31)
 ```
 
-This spans strong and weak regularization regimes. Because $s_J$ is computed separately from each training sample, the numerical regularization parameters depend only on the data available to the estimation procedure. The calibration in @eq-week23-regularization-scale is an experimental design choice. We will inspect cross-validation boundary selections to determine whether the grid is sufficiently broad.
+This spans strong and weak regularization regimes. Because $s_J$ is computed separately from each training sample, the numerical regularization parameters depend only on the data available to the estimation procedure. The calibration in @eq-week23-regularization-scale is an experimental design choice.
 
 ### Implementation of the common estimator
 
@@ -776,12 +771,8 @@ def penalty_scale(beta, penalty, q):
     beta.value = beta_ols
     penalty_ols = float(penalty.value)
     beta.value = np.zeros(beta.shape)
-    improvement = max(loss_null - loss_ols, 1e-12)
-
-    return improvement / max(penalty_ols, 1e-12)
+    return (loss_null - loss_ols) / penalty_ols
 ```
-
-The small positive constants prevent division by zero in degenerate training samples.
 
 #### Optimization solver
 
@@ -845,7 +836,6 @@ def fit_path(data, method, ratios, design=make_design, penalties=PENALTIES):
     return {
         "beta": coefficients,
         "intercept": intercepts,
-        "lambda": lambdas,
         "ratio": ratios
     }
 ```
@@ -915,7 +905,7 @@ Because $N=200$, each fold contains 40 validation observations and 160 training 
 
 #### Minimum cross-validation error rule
 
-Our primary tuning criterion is
+The tuning criterion is
 
 $$
 \hat t_\min = \arg\min_{t \in \mathcal T} \mathrm{CV}(t).
@@ -929,27 +919,11 @@ $$
 
 where $s_{J, \text{ full}}$ is recomputed from all 200 training observations.
 
-#### One-standard-error rule
-
-The minimum-error rule targets prediction and may favor more complex models than are needed for structural recovery. The one-standard-error rule instead selects the strongest regularization whose CV error lies within one standard error of the minimum:
-
-$$
-\hat t_{1SE} = \max\left\{t: \mathrm{CV}(t) \leq \mathrm{CV}(\hat t_\min) + \hat{\mathrm{SE}}(\hat t_\min)\right\}, \quad \hat{\mathrm{SE}}(t) = \frac{\mathrm{SD}(\mathrm{MSE}_1(t), \ldots, \mathrm{MSE}_5(t))}{\sqrt{5}}.
-$$
-
-The minimum-error rule is fixed in advance for the main experiment; the one-standard-error rule is implemented but reserved for a separate sensitivity analysis.
-
 #### Computational implementation
 
 ```{python}
-TUNING_RULE = "min"
-```
-
-
-```{python}
 #| code-fold: true
-def tune_and_fit(data, method, folds, ratios=RATIOS, rule="min",
-                 design=make_design, penalties=PENALTIES):
+def tune_and_fit(data, method, folds, ratios=RATIOS, design=make_design, penalties=PENALTIES):
     ratios = np.asarray(ratios)
     fold_errors = np.zeros((len(folds), len(ratios)))
     for k, (train_idx, val_idx) in enumerate(folds):
@@ -961,27 +935,17 @@ def tune_and_fit(data, method, folds, ratios=RATIOS, rule="min",
         fold_errors[k] = np.mean((y_val[:,  None] - predictions)**2, axis=0)
     cv_mean = fold_errors.mean(axis=0)
     cv_se = (fold_errors.std(axis=0, ddof=1) / np.sqrt(len(folds)))
-    min_idx = np.argmin(cv_mean)
-    if rule == "min":
-        best_idx = min_idx
-    elif rule == "1se":
-        threshold = (cv_mean[min_idx] + cv_se[min_idx])
-        eligible = np.flatnonzero(cv_mean <= threshold)
-        best_idx = eligible[np.argmax(ratios[eligible])]
-    else:
-        raise ValueError("Choose 'min' or '1se'")
+    best_idx = np.argmin(cv_mean)
 
     # refit on the complete training dataset
     final_path = fit_path(data, method, ratios, design, penalties)
     return {
         "beta": final_path["beta"][best_idx],
         "intercept": final_path["intercept"][best_idx],
-        "lambda": final_path["lambda"][best_idx],
         "ratio": ratios[best_idx],
         "ratios": ratios,
         "cv_mean": cv_mean,
-        "cv_se": cv_se,
-        "best_idx": best_idx
+        "cv_se": cv_se
     }
 
 ```
@@ -1080,12 +1044,6 @@ $$
 $$
 
 ```{python}
-TRUE_INTERCEPT = 0.5
-TRUE_EFFECTS = {
-    "X1": np.zeros(3),
-    "X2": TRUE_MEANS - TRUE_MEANS[0],
-    "X3": np.zeros(20)
-}
 TRUE_PARTITIONS = {
     "X1": np.zeros(3, dtype=int),
     "X2": np.array([
@@ -1239,25 +1197,7 @@ $$
 These probabilities distinguish failure to retain a relevant predictor from failure to exclude an irrelevant one, and reveal whether irrelevant predictors with many categories are selected more often.
 
 
-#### False-positive and false-negative variables
-
-For each replication, define
-
-$$
-\mathrm{FP}_V = |\hat S \setminus S^*|, \quad \mathrm{FN}_V = |S^* \setminus \hat S|.
-$$
-
-Because there are two irrelevant predictors and one relevant predictor,
-
-$$
-\mathrm{FP}_V \in \{0, 1, 2\}, \quad \mathrm{FN}_V \in \{0, 1\}.
-$$
-
-These measures provide supplementary information about the direction and magnitude of variable-selection errors.
-
 ### Category-fusion performance
-
-For $X_2$, 10 of the $\binom{10}{2} = 45$ category pairs are truly fused. Pairwise classification accuracy would therefore be misleading: an estimator that never fuses any categories classifies $35/45 \approx 77.8\%$ of pairs correctly without discovering a single true fusion. We instead summarize fusion with the adjusted Rand index, exact recovery, and co-fusion probabilities.
 
 #### Adjusted Rand Index
 
@@ -1265,47 +1205,7 @@ The adjusted Rand index [ARI, @hubertComparingPartitions1985] measures agreement
 
 We select ARI for $X_2$ as the primary category-fusion measure. This isolates the nontrivial clustering problem from the simpler task of collapsing all categories of irrelevant predictors.
 
-#### Exact category recovery
-
-The exact recovery indicator is
-
-$$
-C_m^{(b)} = \mathbf I_{(\hat{\mathcal P}_{m, 2}^{(b)} = \mathcal P_2^*)}
-$$
-
-Its empirical expectation is
-
-$$
-\mathrm{CF}_m = \frac{1}{B}\sum_{b=1}^B C_m^{(b)}.
-$$
-
-This is stricter than ARI because a single incorrectly merged or split category causes exact recovery to fail.
-
-#### Complete structural recovery
-
-Finally, we define
-
-$$
-H_m^{(b)} = V_m^{(b)} C_m^{(b)}
-$$
-
-Then
-
-$$
-\mathrm{SR}_m = \frac{1}{B}\sum_{b=1}^B H_m^{(b)}
-$$
-
-measures the probability of recovering both the correct active set and the correct nontrivial category partition. This is equivalent to recovering all three population category partitions in the current simulation.
-
 ### Unified evaluation implementation
-
-```{python}
-#| code-fold: true
-def same_partition(true_labels, est_labels):
-    true_same = true_labels[:, None] == true_labels[None, :]
-    est_same = est_labels[:, None] == est_labels[None, :]
-    return int(np.array_equal(true_same, est_same))
-```
 
 ```{python}
 #| code-fold: true
@@ -1323,29 +1223,13 @@ def evaluate_model(fitted, test_data, tol=TOL):
 
     # Variable selection
     results["Exact_Selection"] = int(active == TRUE_ACTIVE)
-    results["Variable_FP"] = len(active - TRUE_ACTIVE)
-    results["Variable_FN"] = len(TRUE_ACTIVE - active)
-
-    # Predictor-specific recovery
     for name in LEVELS:
         results[f"Select_{name}"] = int(name in active)
-        results[f"Groups_{name}"] = (n_groups[name])
-        results[f"ARI_{name}"] = (adjusted_rand_score(TRUE_PARTITIONS[name], partitions[name]))
-        results[f"Partition_{name}"] = (partitions[name])
-        results[f"Effects_{name}"] = (effects[name])
 
     # Nontrivial category fusion
-    results["Exact_Fusion"] = same_partition(TRUE_PARTITIONS["X2"], partitions["X2"])
-
-    # Complete structural recovery
-    results["Exact_Structure"] = (results["Exact_Selection"] * results["Exact_Fusion"])
+    results["Partition_X2"] = partitions["X2"]
+    results["ARI_X2"] = adjusted_rand_score(TRUE_PARTITIONS["X2"], partitions["X2"])
     results["Model_Dimension"] = (1 + sum(L - 1 for L in n_groups.values()))
-
-    results["Lambda"] = fitted["lambda"]
-    results["Ratio"] = fitted["ratio"]
-
-    results["Grid_Boundary"] = int(fitted["best_idx"] in [0, len(fitted["ratios"]) - 1])
-
     return results
 ```
 
@@ -1356,8 +1240,7 @@ The evaluation framework is summarized below.
 | Prediction | Independent test MSE | ISE |
 | Variable selection | Active-set recovery | Predictor selection frequencies |
 | Category fusion | ARI for $X_2$ | Co-fusion probabilities |
-| Partition recovery | Exact category recovery | Number of distinct effects |
-| Complete recovery | Exact structural recovery rate | Selected model dimension |
+| Model complexity | Selected model dimension | |
 
 ## Simulation 1: experiment and empirical results
 
@@ -1382,7 +1265,7 @@ N_JOBS = 4
 ```{python}
 #| code-fold: true
 def run_replication(data, replication, methods, seed,
-    n_test=N_TEST, ratios=RATIOS, rule=TUNING_RULE):
+    n_test=N_TEST, ratios=RATIOS):
 
     rng = np.random.default_rng(seed)
 
@@ -1396,7 +1279,7 @@ def run_replication(data, replication, methods, seed,
     records = []
 
     for method in methods:
-        fitted = tune_and_fit(data=data, method=method, folds=folds, ratios=ratios, rule=rule)
+        fitted = tune_and_fit(data=data, method=method, folds=folds, ratios=ratios)
 
         metrics = evaluate_model(fitted, test_data)
 
@@ -1412,7 +1295,7 @@ def run_replication(data, replication, methods, seed,
 #| code-fold: true
 from joblib import Parallel, delayed, parallel_config
 
-def run_simulation_parallel(datasets, methods, n_jobs=N_JOBS, seed=43, ratios=RATIOS, rule=TUNING_RULE):
+def run_simulation_parallel(datasets, methods, n_jobs=N_JOBS, seed=43, ratios=RATIOS):
 
     children = np.random.SeedSequence(seed).spawn(len(datasets))
 
@@ -1422,8 +1305,7 @@ def run_simulation_parallel(datasets, methods, n_jobs=N_JOBS, seed=43, ratios=RA
                 replication=b + 1,
                 methods=methods,
                 seed=children[b],
-                ratios=ratios,
-                rule=rule)
+                ratios=ratios)
             for b, data in enumerate(datasets))
 
     return pd.DataFrame([record for replication in records for record in replication])
@@ -1446,8 +1328,7 @@ pilot_results[[
     "Method",
     "Test_MSE",
     "Exact_Selection",
-    "ARI_X2",
-    "Exact_Fusion"]]
+    "ARI_X2"]]
 ```
 
 #### Complete simulation
@@ -1578,10 +1459,8 @@ SUMMARY_SECTIONS = {
     "Variable selection": {
         "Exact_Selection": "Exact selection", "Select_X1": "Select X1",
         "Select_X2": "Select X2", "Select_X3": "Select X3"},
-    "Category fusion": {"ARI_X2": "ARI (X2)", "Exact_Fusion": "Exact fusion"},
-    "Recovery and complexity": {
-        "Exact_Structure": "Exact structure", "Groups_X2": "Groups (X2)",
-        "Model_Dimension": "Dimension"}
+    "Category fusion": {"ARI_X2": "ARI (X2)"},
+    "Model complexity": {"Model_Dimension": "Dimension"}
 }
 show_summary(results, SUMMARY_SECTIONS)
 ```
@@ -1701,8 +1580,8 @@ def cofusion_matrix(partitions):
     return np.mean([np.equal.outer(labels, labels) for labels in partitions], axis=0)
 
 
-def plot_cofusion_heatmaps(results, variable="X2"):
-    panels = {"Population": cofusion_matrix([TRUE_PARTITIONS[variable]])}
+def plot_cofusion_heatmaps(results, variable="X2", truth=TRUE_PARTITIONS):
+    panels = {"Population": cofusion_matrix([truth[variable]])}
     for method in method_order(results):
         partitions = results.loc[results["Method"] == method, f"Partition_{variable}"]
         panels[method] = cofusion_matrix(partitions)
@@ -1712,48 +1591,22 @@ def plot_cofusion_heatmaps(results, variable="X2"):
                              layout="constrained")
     for ax, (title, matrix) in zip(axes, panels.items()):
         im = ax.imshow(matrix, cmap="viridis", vmin=0, vmax=1)
+        if K <= 5:
+            for (i, j), value in np.ndenumerate(matrix):
+                ax.text(j, i, f"{value:.2f}", ha="center", va="center",
+                        color="black" if value > 0.5 else "white")
         ax.set_title(title, fontsize=11)
         ax.set_xticks(range(K), range(1, K + 1), fontsize=8)
         ax.set_yticks(range(K), range(1, K + 1), fontsize=8)
         ax.set_xlabel("Category")
     axes[0].set_ylabel("Category")
-    fig.suptitle(f"Co-fusion Probabilities: {variable}")
+    fig.suptitle(f"Co-fusion Probabilities: ${variable[0]}_{variable[1]}$")
     fig.colorbar(im, ax=axes, shrink=0.8, label="Probability of fusion")
     plt.show()
 ```
 
 ```{python}
 plot_cofusion_heatmaps(results, variable="X2")
-```
-
-### Model complexity and recovery
-
-@prp-week23-model-dimension-after-category-fusion established that the number of distinct category effects determines the dimension of the equality-constrained additive model. The true model contains four distinct effects for $X_2$. We therefore examine the empirical distribution of the number of recovered groups.
-
-```{python}
-#| code-fold: true
-def plot_group_counts(results, variable="X2"):
-    counts = pd.crosstab(results["Method"], results[f"Groups_{variable}"], normalize="index")
-    counts = counts.reindex(index=method_order(results),
-                            columns=range(1, LEVELS[variable] + 1), fill_value=0)
-    n_true = len(np.unique(TRUE_PARTITIONS[variable]))
-    counts.columns = [f"{c}\n(true)" if c == n_true else str(c) for c in counts.columns]
-    plot_method_heatmap(counts, f"Number of Estimated Groups: {variable}",
-                        "Proportion of replications")
-```
-
-```{python}
-plot_group_counts(results)
-```
-
-```{python}
-plot_metric_intervals(
-    results,
-    {"Exact_Selection": "Variable selection", "Exact_Fusion": "Category fusion",
-     "Exact_Structure": "Complete recovery"},
-    "Exact Recovery of Population Structure",
-    limits=(-0.05, 1.05),
-    percent=True)
 ```
 
 ### Relationship between prediction and structural recovery
@@ -1813,9 +1666,7 @@ TRUE_PARTITIONS2 = {"X1": np.array([0, 0, 1]),
 TRUE_ACTIVE2 = {"X1"}
 
 
-def generate_dataset2(n=N2, rng=None):
-    if rng is None:
-        rng = np.random.default_rng()
+def generate_dataset2(n, rng):
     data = pd.DataFrame({name: rng.integers(1, K + 1, size=n) for name, K in LEVELS.items()})
     x4 = rng.uniform(0, 1, size=n)
     mean = np.where(data["X1"] <= 2, f1(x4), f2(x4))
@@ -1875,7 +1726,6 @@ def spline_basis(x):
 
 Q = len(KNOTS) + DEGREE          # spline columns of the reference curve
 BLOCK = Q + 1                    # per-category block: level shift + spline coefficients
-P2 = Q + P * BLOCK
 
 
 def make_design2(data):
@@ -1898,9 +1748,9 @@ Written out explicitly, the design matrix of Simulation 2 is
 
 $$
 \mathbf X = \big[\, B \;\big|\; Z_1 \;\big|\; Z_2 \;\big|\; Z_3 \,\big] \in \R^{N \times 154},
-\qquad
+\quad
 \mathbf y = \beta_0 \mathbf 1_N + \mathbf X \boldsymbol\beta + \boldsymbol\epsilon,
-\qquad
+\quad
 \boldsymbol\beta = (\boldsymbol\gamma_0^\top, \boldsymbol\theta_{12}^\top, \boldsymbol\theta_{13}^\top, \boldsymbol\theta_{22}^\top, \ldots, \boldsymbol\theta_{3,20}^\top)^\top.
 $$
 
@@ -1967,7 +1817,7 @@ def penalty2_fusion(beta, Xc, yc, data):
 
 def penalty2_adaptive_ordinal(beta, Xc, yc, data):
     pilot = preliminary_ols(Xc, yc)[Q:]
-    delta = max(0.05 * np.std(yc), 1e-8)
+    delta = 0.05 * np.std(yc)
     base = np.repeat(fusion_weights(data, pairs=PAIRS_ADJ, adjacent=True), BLOCK)
     weights = base / (np.abs(D2_ADJ @ pilot) + delta)
     return cp.norm1(cp.multiply(weights, D2_ADJ @ beta[Q:]))
@@ -1978,7 +1828,7 @@ PENALTIES2 = {"Lasso": penalty2_lasso,
               "Adaptive Ordinal Fusion": penalty2_adaptive_ordinal}
 ```
 
-The evaluation measures are also those of Simulation 1, with two adjustments. ISE now also integrates over $X_4$ (with a 100-point midpoint rule). The primary fusion measure is exact recovery of $\mathcal P_1^*$, because with three categories ARI takes only the values $1$, $0$ and $-0.5$, and it equals $0$ both when $X_1$ is missed entirely and when nothing is fused.
+The evaluation measures are also those of Simulation 1, with two adjustments. ISE now also integrates over $X_4$ (with a 100-point midpoint rule). Fusion is again summarized by ARI, now for $X_1$, together with its co-fusion matrix. With three categories ARI takes only the values $1$, $0$ and $-0.5$, and it equals $0$ both when $X_1$ is missed entirely and when no categories are fused; the co-fusion matrix separates these two cases.
 
 ```{python}
 #| code-fold: true
@@ -1999,11 +1849,6 @@ def estimated_partitions2(beta, tol=TOL):
                  if np.max(np.abs(blocks[r - 1] - blocks[s - 1])) <= tol]
         partitions[name] = merge_pairs(K, fused)
     return partitions
-
-
-def partition_name(labels):
-    groups = [np.flatnonzero(labels == g) + 1 for g in np.unique(labels)]
-    return " ".join("{" + ",".join(map(str, g)) + "}" for g in groups)
 ```
 
 ```{python}
@@ -2038,16 +1883,10 @@ def evaluate_model2(fitted, test_data):
     results["Exact_Selection"] = int(active == TRUE_ACTIVE2)
     for name in LEVELS:
         results[f"Select_{name}"] = int(name in active)
-        results[f"Groups_{name}"] = n_groups[name]
-        results[f"Partition_{name}"] = partitions[name]
+    results["Partition_X1"] = partitions["X1"]
     results["ARI_X1"] = adjusted_rand_score(TRUE_PARTITIONS2["X1"], partitions["X1"])
-    results["Exact_Fusion"] = same_partition(TRUE_PARTITIONS2["X1"], partitions["X1"])
-    results["Exact_Structure"] = int(all(same_partition(TRUE_PARTITIONS2[name], partitions[name])
-                                         for name in LEVELS))
-    results["Partition_Name_X1"] = partition_name(partitions["X1"])
     results["Model_Dimension"] = 1 + Q + BLOCK * sum(L - 1 for L in n_groups.values())
     results["Ratio"] = fitted["ratio"]
-    results["Grid_Boundary"] = int(fitted["best_idx"] in [0, len(fitted["ratios"]) - 1])
     return results
 ```
 
@@ -2144,9 +1983,8 @@ SUMMARY_SECTIONS2 = {
     "Variable selection": {
         "Exact_Selection": "Exact selection", "Select_X1": "Select X1",
         "Select_X2": "Select X2", "Select_X3": "Select X3"},
-    "Category fusion": {"Exact_Fusion": "Exact fusion (X1)", "Groups_X1": "Groups (X1)"},
-    "Recovery and complexity": {
-        "Exact_Structure": "Exact structure", "Model_Dimension": "Dimension"}
+    "Category fusion": {"ARI_X1": "ARI (X1)"},
+    "Model complexity": {"Model_Dimension": "Dimension"}
 }
 show_summary(results2, SUMMARY_SECTIONS2)
 ```
@@ -2198,27 +2036,11 @@ plot_method_heatmap(selection2, "Simulation 2: Predictor-Specific Variable Selec
 
 #### Category-fusion performance
 
-```{python}
-PARTITIONS_X1 = ["{1,2} {3}", "{1,2,3}", "{1} {2} {3}", "{1,3} {2}", "{1} {2,3}"]
-partition_counts = pd.crosstab(results2["Method"], results2["Partition_Name_X1"], normalize="index")
-partition_counts = partition_counts.reindex(index=method_order(results2),
-                                            columns=PARTITIONS_X1, fill_value=0)
-partition_counts.columns = ["{1,2} {3}\n(true)"] + PARTITIONS_X1[1:]
-plot_method_heatmap(partition_counts, "Simulation 2: Estimated Partitions of $X_1$",
-                    "Proportion of replications")
-```
+Because ARI for $X_1$ takes only three values, the co-fusion matrix shows the result more directly: the population fuses categories 1 and 2 and keeps category 3 separate.
 
 ```{python}
-plot_metric_intervals(
-    results2,
-    {"Exact_Selection": "Variable selection", "Exact_Fusion": "Category fusion",
-     "Exact_Structure": "Complete recovery"},
-    "Simulation 2: Exact Recovery of Population Structure",
-    limits=(-0.05, 1.05),
-    percent=True)
+plot_cofusion_heatmaps(results2, variable="X1", truth=TRUE_PARTITIONS2)
 ```
-
-
 
 ## Discussion
 
@@ -2230,17 +2052,17 @@ Simulation 2 makes the problem harder. The relevant predictor $X_1$ has no main 
 
 ### Category fusion
 
-Fusion is where the methods differ most, and adaptive ordinal fusion is the clear winner in both simulations. In Simulation 1 the lasso never recovered the four-group partition of $X_2$ (ARI $-0.004$), because under reference coding it can only fuse a category with the reference. Nominal fusion improved ARI by 0.25 (0.23 to 0.27) but never recovered the exact partition, estimating 8.2 distinct groups on average against 4. Adaptive ordinal fusion estimated 4.1 groups on average, reached an ARI of 0.79 and recovered the exact partition in 17% of replications.
+Fusion is where the methods differ most, and adaptive ordinal fusion is the clear winner in both simulations. In Simulation 1 the lasso's partitions of $X_2$ agree with the truth no better than chance (ARI $-0.004$). Under reference coding it can only fuse a category with the reference, and its co-fusion matrix shows exactly that: categories are merged with category 1 in up to 32% of replications whether or not they share its effect, and pairs within the true groups are fused only 4% of the time. Nominal fusion raised ARI by 0.25 (0.23 to 0.27). It fuses conservatively: pairs within a true group are fused in 20% of replications on average, but pairs from different groups almost never (0.7%). Adaptive ordinal fusion reached an ARI of 0.79, fusing pairs within a true group 83% of the time. Its main error was merging category 1 with $\{2, 3\}$ (56% of replications), the two groups whose effects are closest (0.5 against 1).
 
-In Simulation 2 adaptive ordinal fusion recovered $\{\{1, 2\}, \{3\}\}$ in 58% of replications (72% when it did not select the strongest multiplier), 34 percentage points more than the lasso (29 to 40). Its main error was fusing all three categories (24%), that is, missing $X_1$. The lasso and nominal fusion instead kept all three categories separate in 73% of replications. The lasso's 24% success rate is partly an artifact of the parameterization: the true fused pair contains the reference category, so fusion only requires $\boldsymbol\theta_{12} = \mathbf 0$, which the lasso penalty encourages directly. Had the true pair been $\{2, 3\}$, the lasso would have needed two nonzero blocks to be exactly equal, which it never achieved in Simulation 1. Nominal fusion did worse than the lasso here (15%, a difference of $-8$ points, $-12$ to $-5$), unlike in Simulation 1. With 1,190 coordinate-wise differences, fusing two categories requires all five coordinates of their difference to reach zero at once, and cross-validation preferred weaker multipliers (median 4.0, against 10 for the lasso) at which this rarely happens.
+In Simulation 2 the ARI for $X_1$ was 0.58 for adaptive ordinal fusion, 0.24 for the lasso and 0.15 for nominal fusion. ARI was $-0.5$ in only two of the 1,500 fits, so these means are close to the proportion of replications in which the true partition was found. Adaptive ordinal fusion exceeded the lasso by 0.34 (0.28 to 0.40). Its co-fusion matrix shows categories 1 and 2 fused in 82% of replications, but category 3 also merged with them in 24%, which removes $X_1$ from the model. The lasso and nominal fusion fused categories 1 and 2 only about 27% of the time and usually kept all three categories apart. The lasso's success here is partly an artifact of the parameterization: the true fused pair contains the reference category, so fusion only requires $\boldsymbol\theta_{12} = \mathbf 0$, which the lasso penalty encourages directly. Had the true pair been $\{2, 3\}$, the lasso would have needed two nonzero blocks to be exactly equal. Nominal fusion did worse than the lasso here (ARI difference $-0.08$, $-0.12$ to $-0.05$), unlike in Simulation 1. With 1,190 coordinate-wise differences, fusing two categories requires all five coordinates of their difference to reach zero at once, and cross-validation preferred weaker multipliers (median 4.0, against 10 for the lasso) at which this rarely happens.
 
 ### Prediction and tuning
 
-Prediction and structure do not rank the methods in the same way. In Simulation 1 the ranking agreed (ISE 0.155, 0.089 and 0.066), and the differences in prediction were small relative to the differences in structure. In Simulation 2 the ranking reversed: the lasso had the lowest ISE (0.101), followed by nominal fusion (0.142; difference 0.041, 0.038 to 0.043) and adaptive ordinal fusion (0.162; difference 0.061, 0.056 to 0.067). Fusion produced larger models (mean dimension 95, with 12 of the 20 categories of $X_3$ kept distinct), and adaptive ordinal fusion lost accuracy whenever its partition of $X_1$ was wrong (ISE 0.20, against 0.13 when it was correct), most often because it removed $X_1$ altogether.
+Prediction and structure do not rank the methods in the same way. In Simulation 1 the ranking agreed (ISE 0.155, 0.089 and 0.066), and the differences in prediction were small relative to the differences in structure. In Simulation 2 the ranking reversed: the lasso had the lowest ISE (0.101), followed by nominal fusion (0.142; difference 0.041, 0.038 to 0.043) and adaptive ordinal fusion (0.162; difference 0.061, 0.056 to 0.067). Fusion produced larger models (mean dimension 95), and adaptive ordinal fusion lost accuracy whenever its partition of $X_1$ was wrong (ISE 0.20, against 0.13 when its ARI was 1), most often because it removed $X_1$ altogether.
 
 The estimated curves show the main source of error, which is shrinkage bias rather than variance. Penalizing the difference between categories pulls the curve of $X_1 = 3$ toward the others, and because the reference curve is unpenalized it absorbs part of $f_2$. The estimated curves for categories 1 and 2 are therefore damped and shifted left, toward the mixture $\tfrac23 f_1 + \tfrac13 f_2$, while the curve for category 3 is flattened toward $f_1$. For the lasso, squared bias exceeds variance in every category (for example 0.096 against 0.050 for $X_1 = 3$).
 
-In both simulations the selected models are far too complex for structural recovery. Mean model dimension was 6.9–19 against $d^* = 4$ in Simulation 1, and 64–95 against $d^* = 10$ in Simulation 2, so complete structural recovery never exceeded 2.4%. Minimum cross-validation error targets prediction, and a few extra parameters cost little in prediction error. The one-standard-error rule, implemented above, is the natural next experiment.
+In both simulations the selected models are far too complex to match the population structure. Mean model dimension was 6.9–19 against $d^* = 4$ in Simulation 1, and 64–95 against $d^* = 10$ in Simulation 2. Minimum cross-validation error targets prediction, and a few extra parameters cost little in prediction error. A tuning criterion that favors sparser models is therefore a natural next experiment.
 
 ### Limitations
 
@@ -2248,6 +2070,6 @@ Both simulations use one sample size, one noise level, and independent, uniforml
 
 ## Conclusion
 
-For the two key questions, the evidence is mixed. On **variable selection**, every method detects the relevant predictor, including the interaction-only $X_1$ of Simulation 2, but no method reliably excludes irrelevant predictors with many categories: exact selection never exceeded 14% and was essentially zero in Simulation 2. On **category fusion**, adaptive ordinal fusion is the only method that recovers the true grouping a substantial fraction of the time (17% exactly in Simulation 1, 58% in Simulation 2). Unweighted nominal fusion helps only for scalar category effects, and the lasso fuses categories only with the reference.
+For the two key questions, the evidence is mixed. On **variable selection**, every method detects the relevant predictor, including the interaction-only $X_1$ of Simulation 2, but no method reliably excludes irrelevant predictors with many categories: exact selection never exceeded 14% and was essentially zero in Simulation 2. On **category fusion**, adaptive ordinal fusion is the only method whose partitions agree closely with the truth (ARI 0.79 in Simulation 1 and 0.58 in Simulation 2). Unweighted nominal fusion helps only for scalar category effects, and the lasso fuses categories only with the reference.
 
 We therefore recommend fusion penalties with adaptive weights whenever the goal is to identify which categories share an effect. Ordering should be exploited only when it is genuinely known, and curve-level effects should be fused with a group penalty. When the goal is prediction alone, the lasso is competitive and was the most accurate method for the curve-valued effects of Simulation 2. In either case, if the structure itself is of interest, the tuning rule should favor sparser models than minimum cross-validation error selects, since the selected models were several times larger than the true model in both simulations.
