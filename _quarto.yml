@@ -38,6 +38,7 @@ book:
         - weeks/18.qmd
         - weeks/20.qmd
         - weeks/22.qmd
+        - weeks/23.qmd
     - references.qmd
   appendices:
     - appendices/ols-cv-independence.qmd
