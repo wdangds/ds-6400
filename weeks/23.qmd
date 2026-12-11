@@ -11,7 +11,7 @@ tags:
 
 Regularization is an important component of statistical learning because it provides a mechanism for controlling model complexity beyond the conventional optimization of an empirical loss function.  However, when predictors are categorical, the notion of sparsity becomes complicated. A single categorical predictor requires several regression coefficients to represent its contribution to the conditional expectation. Consequently, the selection of individual coefficients does not reflect the selection of entire predictors. Furthermore, different categories of a predictor may have identical effects on the response. In this case, estimating a separate coefficient for each category introduces unnecessary complexity. @tutzRegularizedRegressionCategorical2016 distinguish between selecting categorical predictors and determining which of their categories need separate effects. These two problems motivate structured regularization penalties.
 
-The study consists of two simulations that share one set of methodologies and evaluation. In Simulation 1 ($N = 200$), a single categorical predictor shifts the mean response. Simulation 2 ($N = 400$) adds a continuous predictor $X_4$ whose effect depends on one categorical predictor, so categories differ through curves rather than constants. Both simulations address the same two key questions:
+The study consists of two simulations that share the same estimation methods, tuning rule, and evaluation framework. In Simulation 1 ($N = 200$), a single categorical predictor shifts the mean response. Simulation 2 ($N = 400$) adds a continuous predictor $X_4$ whose effect depends on one categorical predictor, so categories differ through curves rather than constants. Both simulations address the same two key questions:
 
 1. __Variable selection__. Can a method correctly identify which categorical predictors matter?
 2. __Category fusion__. Can a method correctly identify categories that have identical effects?
@@ -309,7 +309,7 @@ $$
 The active set is defined as
 
 $$
-\mathcal S(\beta) = \{j: \beta_j \neq \mathbf 0\}
+\mathcal S(\boldsymbol\beta) = \{X_j: \boldsymbol\beta_j \neq \mathbf 0\}
 $$
 
 ::: {#def-category-fusion}
@@ -436,7 +436,7 @@ $$
 \hat{\boldsymbol \beta}_F = \arg\min_\beta \left\{\frac{1}{2N} \|\mathbf y_c - X_c \boldsymbol \beta\|_2^2 + \lambda J_F(\boldsymbol \beta) \right\}.
 $$
 
-We use all pairwise differences because the examination does not specify an ordering of the categories. Although the true simulated clusters happen to consist of consecutive category labels, treating this as known ordinal structure would introduce an unnecessary advantage based on the population model.
+We use all pairwise differences because the categories are treated as nominal, with no assumed ordering. Although the true simulated clusters happen to consist of consecutive category labels, treating this as known ordinal structure would introduce an unnecessary advantage based on the population model.
 
 #### Difference-matrix representation
 
@@ -559,7 +559,7 @@ $$
 n_{jr} = \sum_{i=1}^N \mathbf I_{(X_{ij}= r)}
 $$
 
-is the observed frequency of category $r$ within predictor $j$. This weighting accounts for category frequencies and the number of categories associated with each predictor. It moderates the effect of comparing a predictor with few categories against one with many pairwise differences. The weights must be calculated separately for every training sample, including the training portions of cross-validation folds.
+is the observed frequency of category $r$ within predictor $j$. This weighting accounts for category frequencies and the number of categories associated with each predictor. It moderates the effect of comparing a predictor with few categories against one with many pairwise differences. The weights must be calculated separately for every training sample, including the training portions of cross-validation folds. If both categories are absent from a training sample, their pairwise weight is zero; the positivity assumption in @prp-week23-fusion-and-variable-exclusion is conditional on the observed category counts.
 
 ```{python}
 #| code-fold: true
@@ -615,7 +615,7 @@ $$
 J_{OF}(\boldsymbol \beta) = \sum_j \sum_{r=2}^{K_j} w_r^{(j)} |\beta_{jr} -\beta_{j, r-1}|
 $$
 
-The penalty directly encourages step-function estimates across the ordered category levels. The number of penalized differences is reduced from $\sum_j \binom{K_j}{2}$=238 to $\sum_{j}(K_j-1)$=30.
+For the adjacent pair $(r-1, r)$, the implementation uses $w_r^{(j)} = \tfrac12 \sqrt{(n_{j,r-1} + n_{jr})/N}$. This differs from the $1/K_j$ normalization used for all-pairs nominal fusion. The penalty encourages step-function estimates across the ordered category levels. The number of penalized differences is reduced from $\sum_j \binom{K_j}{2}$=238 to $\sum_{j}(K_j-1)$=30.
 
 
 An adaptive extension uses
@@ -655,7 +655,7 @@ PENALTIES["Adaptive Ordinal Fusion"] = penalty_adaptive_ordinal
 
 ### Unified optimization framework
 
-Since all three estimators share the loss in @eq-week23-simplifies-objective and differ only in $J$, each fit depends on the data only through the $30\times 30$ Gram matrix $G = X_c^\top X_c/N$ and the vector $\mathbf g = X_c^\top \mathbf y_c/N$, which keeps the many fits across folds and replications inexpensive.
+All three estimators share the loss in @eq-week23-simplifies-objective and differ in their penalties. The squared-error loss can be represented using the $30\times 30$ Gram matrix $G = X_c^\top X_c/N$ and the vector $\mathbf g = X_c^\top \mathbf y_c/N$. The penalties additionally use category frequencies and, for adaptive weights, the preliminary least-squares fit and response scale. This representation reduces the cost of fitting each regularization path.
 
 ### Construction of the regularization path
 
@@ -663,7 +663,7 @@ A comparison of identical numerical values of $\lambda$ across methods is not me
 
 #### Maximum regularization strength
 
-For the ordinary lasso, the subgradient condition at $\boldsymbol\beta = \mathbf 0$ shows that the intercept-only model is optimal exactly when $\lambda \geq \lambda_{\max, L} = \|\mathbf g\|_\infty$. For nominal fusion, the penalty contains every difference to the reference category, so $J_F(\boldsymbol\beta) \geq \sum_{j}\sum_{r=2}^{K_j} w_{1r}^{(j)}|\beta_{jr}|$, and the intercept-only model is optimal whenever $\lambda \geq \max_{j,r} |g_{jr}|/w_{1r}^{(j)}$. These thresholds are on different scales across penalties and have no simple closed form for the adaptive penalty, which motivates the common calibration below.
+For the ordinary lasso, the subgradient condition at $\boldsymbol\beta = \mathbf 0$ shows that the intercept-only model is optimal exactly when $\lambda \geq \lambda_{\max, L} = \|\mathbf g\|_\infty$. For nominal fusion, the penalty contains every difference to the reference category, so $J_F(\boldsymbol\beta) \geq \sum_{j}\sum_{r=2}^{K_j} w_{1r}^{(j)}|\beta_{jr}|$, and, when these reference-pair weights are positive, the intercept-only model is optimal whenever $\lambda \geq \max_{j,r} |g_{jr}|/w_{1r}^{(j)}$. These thresholds are on different scales across penalties and have no simple closed form for the adaptive penalty, which motivates the common calibration below.
 
 #### A general training-data-dependent regularization scale
 
@@ -1040,7 +1040,7 @@ TRUE_PARTITIONS = {
 TRUE_ACTIVE = {"X2"}
 ```
 
-These quantities are used only by the evaluation functions defined below.
+The true active set and category partitions are used to evaluate and illustrate structural recovery; they are not supplied to fitting or tuning.
 
 ### Predictive performance
 
@@ -1124,18 +1124,29 @@ def recover_effects(beta):
         for name, idx in GROUPS.items()}
 
 def get_partition(effects, tol=TOL):
-
     effects = np.asarray(effects)
-    order = np.argsort(effects, kind="stable")
-    labels = np.zeros(len(effects), dtype=int)
-    group = 0
-    anchor = effects[order[0]]
+    if effects.ndim == 1:
+        effects = effects[:, None]
 
+    # Order fitted effects, not category labels; scalar effects are sorted as usual.
+    order = np.lexsort(effects[:, ::-1].T)
+    labels = np.empty(len(effects), dtype=int)
+    lower_bounds, upper_bounds = [], []
+
+    # A group must stay within tolerance in every coefficient, including
+    # differences between members that were not added consecutively.
     for idx in order:
-        if effects[idx] - anchor > tol:
-            group += 1
-            anchor = effects[idx]
-
+        for group, (lower, upper) in enumerate(zip(lower_bounds, upper_bounds)):
+            new_lower = np.minimum(lower, effects[idx])
+            new_upper = np.maximum(upper, effects[idx])
+            if np.max(new_upper - new_lower) <= tol:
+                lower_bounds[group] = new_lower
+                upper_bounds[group] = new_upper
+                break
+        else:
+            group = len(lower_bounds)
+            lower_bounds.append(effects[idx].copy())
+            upper_bounds.append(effects[idx].copy())
         labels[idx] = group
 
     return labels
@@ -1148,13 +1159,13 @@ def get_partition(effects, tol=TOL):
 For a fitted regression model, define its estimated active set by
 
 $$
-\hat S = \{X_j : |\hat{\mathcal P}_j| > 1 \}
+\hat{\mathcal S} = \{X_j : |\hat{\mathcal P}_j| > 1 \}
 $$
 
 Thus, a categorical predictor is retained whenever its categories are assigned more than one distinct effect. For replication $b$,
 
 $$
-V_m^{(b)} = \mathbf I_{(\hat S_m^{(b)} = S^*)}.
+V_m^{(b)} = \mathbf I_{(\hat{\mathcal S}_m^{(b)} = \mathcal S^*)}.
 $$
 
 The exact variable-selection recovery rate is
@@ -1278,7 +1289,7 @@ def run_replication(data, replication, methods, seed,
 #| code-fold: true
 from joblib import Parallel, delayed, parallel_config
 
-def run_simulation_parallel(datasets, methods, n_jobs=N_JOBS, seed=43, ratios=RATIOS):
+def run_simulation_parallel(datasets, methods, n_jobs=N_JOBS, seed=SEED + 1, ratios=RATIOS):
 
     children = np.random.SeedSequence(seed).spawn(len(datasets))
 
@@ -1322,7 +1333,7 @@ $$
 500 \times 3 \times (5+1) \times 31 = 279000
 $$
 
-convex optimization solves.
+regularization-path points, before any solver retries. Pilot and illustrative fits are additional.
 
 ```{python}
 results = run_simulation_parallel(
@@ -1441,48 +1452,6 @@ SUMMARY_SECTIONS = {
 show_summary(results, SUMMARY_SECTIONS)
 ```
 
-#### Paired comparisons
-
-Since each estimation method is applied to the same datasets, comparative uncertainty can be evaluated through within replication differences. For methods $m_1$ and $m_2$, define
-
-$$
-D^{(b)} = T_{m_1}^{(b)} - T_{m_2}^{(b)}
-$$
-
-The estimated average performance difference is
-
-$$
-\overline D = \frac{1}{B} \sum_{b} D^{(b)}, \quad \mathrm{MCSE}(\overline D) = \frac{s_D}{\sqrt{B}}
-$$
-
-An approximate 95% Monte Carlo confidence interval is $\overline D\pm 1.96\frac{s_D}{\sqrt{B}}$.
-
-```{python}
-#| code-fold: true
-def paired_comparison(results, metric, method_a, method_b):
-
-    wide = results.pivot(index="Replication",columns="Method", values=metric)
-    difference = (wide[method_a] - wide[method_b]).dropna()
-    mean = difference.mean()
-    se = (difference.std(ddof=1) / np.sqrt(len(difference)))
-
-    return pd.Series({
-        "Difference": mean,
-        "MCSE": se,
-        "Lower_95": mean - 1.96 * se,
-        "Upper_95": mean + 1.96 * se
-    })
-```
-
-```{python}
-comparison_methods = method_order(results)
-if len(comparison_methods) >= 2:
-    display(paired_comparison(results,
-        metric="ARI_X2",
-        method_a=comparison_methods[1],
-        method_b=comparison_methods[0]))
-```
-
 ### Predictive performance
 
 Test MSE is reported in the summary table. Because it includes irreducible noise of unit variance, the figure below shows ISE, which isolates the error in estimating the conditional expectation.
@@ -1599,7 +1568,7 @@ plot_metric_intervals(
 
 ## Simulation 2: categorical effect modifiers
 
-Simulation 2 asks the same two questions in a harder setting: the categorical predictors no longer shift the mean, but may change the shape of the relationship between a continuous predictor and the response. Only the data generation mechanism is new. The estimators, tuning rule, solver and evaluation measures are those of Simulation 1.
+Simulation 2 asks the same two questions in a harder setting: the categorical predictors no longer shift the mean, but may change the shape of the relationship between a continuous predictor and the response. We retain the three penalty families, tuning rule, solver, and evaluation objectives from Simulation 1. The design matrix and the inputs to the grouping rule are extended from scalar category effects to coefficient blocks.
 
 ### Data generation mechanism
 
@@ -1678,15 +1647,15 @@ plt.show()
 
 ### Adopting the Simulation 1 framework
 
-Everything from Simulation 1 is reused: reference coding, the lasso, nominal fusion and adaptive ordinal fusion penalties with the same frequency weights, the calibration $s_J$ of @eq-week23-regularization-scale, the same 31 multipliers, five-fold cross-validation with the minimum-error rule, the same solver, and the same tolerance $\tau$ for reading off fused categories. None of these steps uses the true model.
+Everything from Simulation 1 is reused: reference coding, the lasso, nominal fusion and adaptive ordinal fusion penalties with the same frequency weights, the calibration $s_J$ of @eq-week23-regularization-scale, the same 31 multipliers, five-fold cross-validation with the minimum-error rule, the same solver, and the same tolerance $\tau$ for reading off fused categories. Fitting and tuning do not use the true coefficients or category partitions. The adaptive ordinal benchmark does, however, exploit an ordering aligned with the true groups, as in Simulation 1.
 
-The only change is the design matrix. Because $X_4$ enters nonlinearly and any categorical predictor may modify its effect, all three predictors are treated identically: each category dummy is interacted with a cubic B-spline basis $\mathbf b(x)$ of $X_4$ with one interior knot at $0.5$,
+The main change is the design matrix. Because $X_4$ enters nonlinearly and any categorical predictor may modify its effect, all three predictors are treated identically: each category dummy is interacted with a cubic B-spline basis $\mathbf b(x)$ of $X_4$ with one interior knot at $0.5$,
 
 $$
 \mu_i = \beta_0 + g_0(X_{i4}) + \sum_{j=1}^3 \sum_{r=2}^{K_j} \mathbf I_{(X_{ij} = r)}\, \big(\beta_{jr} + \boldsymbol\gamma_{jr}^\top \mathbf b(X_{i4})\big).
 $$
 
-Each non-reference category therefore has a block $\boldsymbol\theta_{jr} = (\beta_{jr}, \boldsymbol\gamma_{jr}^\top)^\top$ of five coefficients, and the reference curve $g_0$ is unpenalized like the intercept. This is the effect-modifier setting of @oelkerRegularizationModelSelection2014. The Simulation 1 penalties are applied to the blocks coordinate by coordinate, for example $J_F(\boldsymbol\theta) = \|W(D \otimes I_5)\boldsymbol\theta\|_1$. Two categories are fused when their blocks are equal (the same curve), and a predictor is inactive when all of its blocks are zero. A single interior knot reproduces more than 99% of the variance of $f_1$ and $f_2$ while keeping the model at $1 + 4 + 30 \times 5 = 155$ parameters. Richer bases made the blocks of the sparsely observed categories of $X_3$ nearly unidentifiable.
+Each non-reference category therefore has a block $\boldsymbol\theta_{jr} = (\beta_{jr}, \boldsymbol\gamma_{jr}^\top)^\top$ of five coefficients, and the spline component $g_0$ is unpenalized like the intercept, so the full reference curve is $\beta_0 + g_0(x)$. This is the effect-modifier setting of @oelkerRegularizationModelSelection2014. The Simulation 1 penalties are applied to the blocks coordinate by coordinate, for example $J_F(\boldsymbol\theta) = \|(WD \otimes I_5)\boldsymbol\theta\|_1$. Two categories are fused when their blocks are equal (the same curve), and a predictor is inactive when all of its blocks are zero. A single interior knot reproduces more than 99% of the variance of $f_1$ and $f_2$ while keeping the model at $1 + 4 + 30 \times 5 = 155$ parameters. Richer bases made the blocks of the sparsely observed categories of $X_3$ nearly unidentifiable.
 
 ```{python}
 #| code-fold: true
@@ -1758,7 +1727,7 @@ $$
 \mathbf x_i^\top = \Big(\, \mathbf b(X_{i4})^\top \;\Big|\; \mathbf 0_5^\top,\ \big(1, \mathbf b(X_{i4})^\top\big) \;\Big|\; \mathbf 0_{45}^\top \;\Big|\; \mathbf 0_{25}^\top,\ \big(1, \mathbf b(X_{i4})^\top\big),\ \mathbf 0_{65}^\top \,\Big),
 $$
 
-so only the blocks of the observed non-reference categories are nonzero, and the reference category $X_2 = 1$ contributes nothing. Under @eq-week23-sim2-model, $\boldsymbol\gamma_0$ approximates $f_1$, $\boldsymbol\theta_{13}$ represents $f_2 - f_1$, and every other block is zero.
+so only the blocks of the observed non-reference categories are nonzero, and the reference category $X_2 = 1$ contributes nothing. Under @eq-week23-sim2-model, the baseline curve $\beta_0 + \boldsymbol\gamma_0^\top \mathbf b(x)$ approximates $f_1$, $\boldsymbol\theta_{13}$ represents $f_2 - f_1$, and every other block is zero.
 
 ```{python}
 edges = [Q] + [Q + (idx[-1] + 1) * BLOCK for idx in GROUPS.values()]
@@ -1804,26 +1773,16 @@ PENALTIES2 = {"Lasso": penalty2_lasso,
               "Adaptive Ordinal Fusion": penalty2_adaptive_ordinal}
 ```
 
-The evaluation measures are also those of Simulation 1, with two adjustments. ISE now also integrates over $X_4$ (with a 100-point midpoint rule). Fusion is again summarized by ARI, now for $X_1$, together with its co-fusion matrix. With three categories ARI takes only the values $1$, $0$ and $-0.5$, and it equals $0$ both when $X_1$ is missed entirely and when no categories are fused; the co-fusion matrix separates these two cases.
+The evaluation measures are also those of Simulation 1, with two adjustments. ISE now also integrates over $X_4$ (with a 100-point midpoint rule). Fusion is again summarized by ARI, now for $X_1$, together with its co-fusion matrix. With three categories ARI takes only the values $1$, $0$ and $-0.5$, and it equals $0$ both when $X_1$ is missed entirely and when no categories are fused; the co-fusion matrix separates these two cases. Category groups are formed by the same bounded-range rule as in Simulation 1, now applied to coefficient blocks. We order the blocks lexicographically and assign each block to the first group for which every coordinate range remains at most $\tau$, creating a new group if none is compatible. Thus any two categories in a group differ by at most $\tau$ in every coefficient; a chain of pairwise near-equalities cannot merge endpoints farther apart than $\tau$.
 
 ```{python}
 #| code-fold: true
-def merge_pairs(K, pairs):
-    labels = np.arange(K)
-    for r, s in pairs:
-        labels[labels == labels[s - 1]] = labels[r - 1]
-    return np.unique(labels, return_inverse=True)[1]
-
-
 def estimated_partitions2(beta, tol=TOL):
     theta = beta[Q:].reshape(P, BLOCK)
     partitions = {}
     for name, idx in GROUPS.items():
         blocks = np.vstack([np.zeros(BLOCK), theta[idx]])
-        K = len(blocks)
-        fused = [(r, s) for r in range(1, K + 1) for s in range(r + 1, K + 1)
-                 if np.max(np.abs(blocks[r - 1] - blocks[s - 1])) <= tol]
-        partitions[name] = merge_pairs(K, fused)
+        partitions[name] = get_partition(blocks, tol)
     return partitions
 ```
 
@@ -1914,7 +1873,7 @@ plot_regularization_path2(datasets2[0], "Adaptive Ordinal Fusion")
 
 ### Experiment
 
-As in Simulation 1, each replication has its own test sample and cross-validation folds, shared by the three methods, and the experiment again requires 279,000 convex optimization solves.
+As in Simulation 1, each replication has its own test sample and cross-validation folds, shared by the three methods, and the main experiment again evaluates 279,000 regularization-path points, before any solver retries.
 
 ```{python}
 #| code-fold: true
@@ -2013,34 +1972,74 @@ Because ARI for $X_1$ takes only three values, the co-fusion matrix shows the re
 plot_cofusion_heatmaps(results2, variable="X1", truth=TRUE_PARTITIONS2)
 ```
 
+```{python}
+#| include: false
+# Numerical statements below are computed from the same results as the figures.
+summary1 = results.groupby("Method", sort=False).mean(numeric_only=True)
+summary2 = results2.groupby("Method", sort=False).mean(numeric_only=True)
+fusion1 = {
+    method: cofusion_matrix(group["Partition_X2"])
+    for method, group in results.groupby("Method", sort=False)
+}
+fusion2 = {
+    method: cofusion_matrix(group["Partition_X1"])
+    for method, group in results2.groupby("Method", sort=False)
+}
+pair_r, pair_s = np.triu_indices(LEVELS["X2"], 1)
+same_true_group = TRUE_PARTITIONS["X2"][pair_r] == TRUE_PARTITIONS["X2"][pair_s]
+within1 = {
+    method: matrix[pair_r[same_true_group], pair_s[same_true_group]].mean()
+    for method, matrix in fusion1.items()
+}
+between1 = {
+    method: matrix[pair_r[~same_true_group], pair_s[~same_true_group]].mean()
+    for method, matrix in fusion1.items()
+}
+ordinal1 = np.stack(results.loc[results["Method"] == "Adaptive Ordinal Fusion", "Partition_X2"])
+merge_first_three1 = np.mean((ordinal1[:, 0] == ordinal1[:, 1]) & (ordinal1[:, 0] == ordinal1[:, 2]))
+ordinal2 = results2.loc[results2["Method"] == "Adaptive Ordinal Fusion"]
+ordinal2_partitions = np.stack(ordinal2["Partition_X1"])
+merge_all2 = np.mean(np.ptp(ordinal2_partitions, axis=1) == 0)
+strongest2 = ordinal2["Ratio"] == RATIOS.max()
+detection_at_strongest2 = ordinal2.loc[strongest2, "Select_X1"].mean()
+detection_elsewhere2 = ordinal2.loc[~strongest2, "Select_X1"].mean()
+false_selection2 = summary2[["Select_X2", "Select_X3"]].to_numpy()
+correct_partition2 = ordinal2["ARI_X1"] == 1
+ise_correct2 = ordinal2.loc[correct_partition2, "ISE"].mean()
+ise_incorrect2 = ordinal2.loc[~correct_partition2, "ISE"].mean()
+lasso_curves2 = np.stack(results2.loc[results2["Method"] == "Lasso", "Curves_X1"])
+lasso_curve_bias2 = ((lasso_curves2.mean(axis=0) - TRUE_SURFACE) ** 2).mean(axis=1)
+lasso_curve_variance2 = lasso_curves2.var(axis=0).mean(axis=1)
+```
+
 ## Discussion
 
 ### Variable selection
 
-No method identifies the relevant predictors reliably, and the failures are almost entirely false positives. In Simulation 1 every method retained $X_2$ in all 500 replications. The lasso, however, also retained the irrelevant $X_1$ in 91% of replications and $X_3$ in 97%, and it recovered the exact active set only 1.4% of the time. Nominal fusion reduced false selection of $X_1$ to 42%, and adaptive ordinal fusion reduced it to 4%. All three methods still retained the 20-category predictor $X_3$ in 86–97% of replications, which caps exact selection at 14% even for the best method.
+No method reliably recovers the complete active set. In Simulation 1, the failures are false positives rather than missed relevant predictors: every method retained $X_2$ in all 500 replications. The lasso, however, also retained the irrelevant $X_1$ in `{python} f"{summary1.loc['Lasso', 'Select_X1']:.0%}"` of replications and $X_3$ in `{python} f"{summary1.loc['Lasso', 'Select_X3']:.0%}"`, and it recovered the exact active set only `{python} f"{summary1.loc['Lasso', 'Exact_Selection']:.1%}"` of the time. Nominal fusion reduced false selection of $X_1$ to `{python} f"{summary1.loc['Fusion', 'Select_X1']:.0%}"`, and adaptive ordinal fusion reduced it to `{python} f"{summary1.loc['Adaptive Ordinal Fusion', 'Select_X1']:.0%}"`. All three methods still retained the 20-category predictor $X_3$ in `{python} f"{summary1['Select_X3'].min():.0%}"` to `{python} f"{summary1['Select_X3'].max():.0%}"` of replications. Even for adaptive ordinal fusion, the proportion of replications in which $X_3$ was excluded was only `{python} f"{1 - summary1.loc['Adaptive Ordinal Fusion', 'Select_X3']:.0%}"`, an upper bound on its exact active-set recovery rate.
 
-Simulation 2 makes the problem harder. The relevant predictor $X_1$ has no main effect, yet it was detected in 96% of replications by the lasso, 89% by nominal fusion and 76% by adaptive ordinal fusion. Each method was therefore able to find an interaction-only effect. The irrelevant predictors were retained even more often than in Simulation 1: $X_2$ and $X_3$ were both kept in 77–90% of replications, and exact selection fell to 1.4%, 0.2% and 0% respectively. With five coefficients per category, a single coordinate that escapes fusion is enough to keep a predictor in the model. The lower detection rate of adaptive ordinal fusion has a specific cause. In 20% of replications cross-validation selected the strongest multiplier on the grid, which almost always removed $X_1$. Outside those replications it detected $X_1$ 95% of the time.
+Simulation 2 makes the problem harder. The relevant predictor $X_1$ has no marginal main effect, yet it was detected in `{python} f"{summary2.loc['Lasso', 'Select_X1']:.0%}"` of replications by the lasso, `{python} f"{summary2.loc['Fusion', 'Select_X1']:.0%}"` by nominal fusion and `{python} f"{summary2.loc['Adaptive Ordinal Fusion', 'Select_X1']:.0%}"` by adaptive ordinal fusion. False selection remained common: across the methods, $X_2$ and $X_3$ were retained in `{python} f"{false_selection2.min():.1%}"` to `{python} f"{false_selection2.max():.1%}"` of replications. Exact active-set recovery was `{python} f"{summary2.loc['Lasso', 'Exact_Selection']:.1%}"`, `{python} f"{summary2.loc['Fusion', 'Exact_Selection']:.1%}"` and `{python} f"{summary2.loc['Adaptive Ordinal Fusion', 'Exact_Selection']:.1%}"`, respectively. With five coefficients per category, a single coordinate that escapes fusion is enough to keep a predictor in the model. Adaptive ordinal fusion selected the strongest multiplier on the grid in `{python} f"{strongest2.mean():.0%}"` of replications. It retained $X_1$ in `{python} f"{detection_at_strongest2:.0%}"` of those replications, compared with `{python} f"{detection_elsewhere2:.0%}"` when a weaker multiplier was selected.
 
 ### Category fusion
 
-Fusion is where the methods differ most, and adaptive ordinal fusion is the clear winner in both simulations. In Simulation 1 the lasso's partitions of $X_2$ agree with the truth no better than chance (ARI $-0.004$). Under reference coding it can only fuse a category with the reference, and its co-fusion matrix shows exactly that: categories are merged with category 1 in up to 32% of replications whether or not they share its effect, and pairs within the true groups are fused only 4% of the time. Nominal fusion raised ARI by 0.25 (0.23 to 0.27). It fuses conservatively: pairs within a true group are fused in 20% of replications on average, but pairs from different groups almost never (0.7%). Adaptive ordinal fusion reached an ARI of 0.79, fusing pairs within a true group 83% of the time. Its main error was merging category 1 with $\{2, 3\}$ (56% of replications), the two groups whose effects are closest (0.5 against 1).
+Fusion is where the methods differ most, and adaptive ordinal fusion achieved the highest mean ARI in both simulations. In Simulation 1 the lasso's partitions of $X_2$ agree with the truth no better than chance (mean ARI `{python} f"{summary1.loc['Lasso', 'ARI_X2']:.3f}"`). Under reference coding, its penalty directly encourages fusion with the reference category. Its co-fusion matrix shows categories merged with category 1 in up to `{python} f"{fusion1['Lasso'][0, 1:].max():.0%}"` of replications, even when their true effects differ. Pairs within a true group were fused only `{python} f"{within1['Lasso']:.0%}"` of the time on average. Nominal fusion achieved a mean ARI of `{python} f"{summary1.loc['Fusion', 'ARI_X2']:.2f}"`. It fuses conservatively: pairs within a true group were fused in `{python} f"{within1['Fusion']:.0%}"` of replications on average, but pairs from different groups almost never (`{python} f"{between1['Fusion']:.1%}"`). Adaptive ordinal fusion reached a mean ARI of `{python} f"{summary1.loc['Adaptive Ordinal Fusion', 'ARI_X2']:.2f}"`, fusing pairs within a true group `{python} f"{within1['Adaptive Ordinal Fusion']:.0%}"` of the time. Its main error involved the two groups whose effects are closest (0.5 against 1): category 1 was fused with category 2 in `{python} f"{fusion1['Adaptive Ordinal Fusion'][0, 1]:.1%}"` of replications, and all three categories $\{1, 2, 3\}$ were fused in `{python} f"{merge_first_three1:.1%}"`.
 
-In Simulation 2 the ARI for $X_1$ was 0.58 for adaptive ordinal fusion, 0.24 for the lasso and 0.15 for nominal fusion. ARI was $-0.5$ in only two of the 1,500 fits, so these means are close to the proportion of replications in which the true partition was found. Adaptive ordinal fusion exceeded the lasso by 0.34 (0.28 to 0.40). Its co-fusion matrix shows categories 1 and 2 fused in 82% of replications, but category 3 also merged with them in 24%, which removes $X_1$ from the model. The lasso and nominal fusion fused categories 1 and 2 only about 27% of the time and usually kept all three categories apart. The lasso's success here is partly an artifact of the parameterization: the true fused pair contains the reference category, so fusion only requires $\boldsymbol\theta_{12} = \mathbf 0$, which the lasso penalty encourages directly. Had the true pair been $\{2, 3\}$, the lasso would have needed two nonzero blocks to be exactly equal. Nominal fusion did worse than the lasso here (ARI difference $-0.08$, $-0.12$ to $-0.05$), unlike in Simulation 1. With 1,190 coordinate-wise differences, fusing two categories requires all five coordinates of their difference to reach zero at once, and cross-validation preferred weaker multipliers (median 4.0, against 10 for the lasso) at which this rarely happens.
+In Simulation 2 the mean ARI for $X_1$ was `{python} f"{summary2.loc['Adaptive Ordinal Fusion', 'ARI_X1']:.2f}"` for adaptive ordinal fusion, `{python} f"{summary2.loc['Lasso', 'ARI_X1']:.2f}"` for the lasso and `{python} f"{summary2.loc['Fusion', 'ARI_X1']:.2f}"` for nominal fusion. ARI was $-0.5$ in `{python} int((results2['ARI_X1'] < 0).sum())` of the `{python} f"{len(results2):,}"` fits, and the other incorrect partitions had ARI zero. A mean ARI therefore differs from the exact partition-recovery rate whenever incorrect two-group partitions occur. The co-fusion matrix for adaptive ordinal fusion shows categories 1 and 2 fused in `{python} f"{fusion2['Adaptive Ordinal Fusion'][0, 1]:.0%}"` of replications, while all three categories were fused in `{python} f"{merge_all2:.0%}"`, removing $X_1$ from the model. The lasso and nominal fusion fused categories 1 and 2 in `{python} f"{fusion2['Lasso'][0, 1]:.0%}"` and `{python} f"{fusion2['Fusion'][0, 1]:.0%}"` of replications, respectively. The lasso's success here is partly an artifact of the parameterization: the true fused pair contains the reference category, so fusion only requires $\boldsymbol\theta_{12} = \mathbf 0$, which its penalty encourages directly. Had the true pair been $\{2, 3\}$, the lasso would have needed two nonzero blocks to be equal. Nominal fusion achieved a lower mean ARI than the lasso here, unlike in Simulation 1. With 1,190 coordinate-wise differences, fusing two categories requires all five coordinates of their difference to reach zero at once, and cross-validation preferred weaker multipliers (median `{python} f"{results2.loc[results2['Method'] == 'Fusion', 'Ratio'].median():.1f}"`, against `{python} f"{results2.loc[results2['Method'] == 'Lasso', 'Ratio'].median():.0f}"` for the lasso) at which this rarely happens.
 
 ### Prediction and tuning
 
-Prediction and structure do not rank the methods in the same way. In Simulation 1 the ranking agreed (ISE 0.155, 0.089 and 0.066), and the differences in prediction were small relative to the differences in structure. In Simulation 2 the ranking reversed: the lasso had the lowest ISE (0.101), followed by nominal fusion (0.142; difference 0.041, 0.038 to 0.043) and adaptive ordinal fusion (0.162; difference 0.061, 0.056 to 0.067). Fusion produced larger models (mean dimension 95), and adaptive ordinal fusion lost accuracy whenever its partition of $X_1$ was wrong (ISE 0.20, against 0.13 when its ARI was 1), most often because it removed $X_1$ altogether.
+Prediction and structure do not rank the methods in the same way. In Simulation 1 the ranking agreed: mean ISE was `{python} f"{summary1.loc['Lasso', 'ISE']:.3f}"` for the lasso, `{python} f"{summary1.loc['Fusion', 'ISE']:.3f}"` for nominal fusion and `{python} f"{summary1.loc['Adaptive Ordinal Fusion', 'ISE']:.3f}"` for adaptive ordinal fusion. In Simulation 2 the ranking reversed: the lasso had the lowest mean ISE (`{python} f"{summary2.loc['Lasso', 'ISE']:.3f}"`), followed by nominal fusion (`{python} f"{summary2.loc['Fusion', 'ISE']:.3f}"`) and adaptive ordinal fusion (`{python} f"{summary2.loc['Adaptive Ordinal Fusion', 'ISE']:.3f}"`). Nominal fusion produced larger models (mean dimension `{python} f"{summary2.loc['Fusion', 'Model_Dimension']:.1f}"`), and adaptive ordinal fusion had higher average ISE when its partition of $X_1$ was wrong (`{python} f"{ise_incorrect2:.2f}"`, against `{python} f"{ise_correct2:.2f}"` when its ARI was 1).
 
-The estimated curves show the main source of error, which is shrinkage bias rather than variance. Penalizing the difference between categories pulls the curve of $X_1 = 3$ toward the others, and because the reference curve is unpenalized it absorbs part of $f_2$. The estimated curves for categories 1 and 2 are therefore damped and shifted left, toward the mixture $\tfrac23 f_1 + \tfrac13 f_2$, while the curve for category 3 is flattened toward $f_1$. For the lasso, squared bias exceeds variance in every category (for example 0.096 against 0.050 for $X_1 = 3$).
+For the category-specific curves averaged over $X_2$ and $X_3$, squared bias exceeds variance for the lasso. This describes the marginal curves rather than a bias–variance decomposition of the full prediction function. Penalizing category-specific deviations pulls the curve of $X_1 = 3$ toward the others, while the unpenalized reference curve absorbs part of $f_2$. The estimated curves for categories 1 and 2 are damped and shifted toward the mixture $\tfrac23 f_1 + \tfrac13 f_2$, while the curve for category 3 is flattened toward $f_1$. For $X_1 = 3$, the lasso's integrated squared bias was `{python} f"{lasso_curve_bias2[2]:.3f}"`, compared with integrated variance `{python} f"{lasso_curve_variance2[2]:.3f}"`.
 
-In both simulations the selected models are far too complex to match the population structure. Mean model dimension was 6.9–19 against $d^* = 4$ in Simulation 1, and 64–95 against $d^* = 10$ in Simulation 2. Minimum cross-validation error targets prediction, and a few extra parameters cost little in prediction error. A tuning criterion that favors sparser models is therefore a natural next experiment.
+In both simulations the selected models are much larger than the oracle models defined by the true category partitions. Mean model dimension ranged from `{python} f"{summary1['Model_Dimension'].min():.1f}"` to `{python} f"{summary1['Model_Dimension'].max():.1f}"`, against $d^* = 4$ in Simulation 1, and from `{python} f"{summary2['Model_Dimension'].min():.1f}"` to `{python} f"{summary2['Model_Dimension'].max():.1f}"`, against an oracle spline-model dimension of 10 in Simulation 2. Minimum cross-validation error targets prediction, and a few extra parameters can cost little in prediction error. A tuning criterion that favors sparser models is therefore a natural next experiment.
 
 ### Limitations
 
-Both simulations use one sample size, one noise level, and independent, uniformly distributed predictors. In Simulation 2 the spline basis is fixed in advance and the penalties act coordinate by coordinate. A group penalty on whole curves, $\|\boldsymbol\theta_{jr} - \boldsymbol\theta_{js}\|_2$, would fuse categories as units and would likely help nominal fusion most. Adaptive ordinal fusion benefits in both simulations from a category order that matches the true groups. It should therefore be read as an oracle benchmark, and its advantage over nominal fusion combines adaptive weighting with information that is not available for a genuinely nominal predictor.
+Both simulations use one sample size, one noise level, and independent, uniformly distributed predictors. In Simulation 2 the spline basis is fixed in advance and the penalties act coordinate by coordinate. A group penalty on whole curves, $\|\boldsymbol\theta_{jr} - \boldsymbol\theta_{js}\|_2$, would fuse categories as units and is a possible extension to evaluate. Adaptive ordinal fusion benefits in both simulations from a category order that matches the true groups. It should therefore be read as an oracle-ordering benchmark, and its advantage over nominal fusion combines adaptive weighting with information that is not available for a genuinely nominal predictor.
 
 ## Conclusion
 
-For the two key questions, the evidence is mixed. On **variable selection**, every method detects the relevant predictor, including the interaction-only $X_1$ of Simulation 2, but no method reliably excludes irrelevant predictors with many categories: exact selection never exceeded 14% and was essentially zero in Simulation 2. On **category fusion**, adaptive ordinal fusion is the only method whose partitions agree closely with the truth (ARI 0.79 in Simulation 1 and 0.58 in Simulation 2). Unweighted nominal fusion helps only for scalar category effects, and the lasso fuses categories only with the reference.
+For the two key questions, the evidence is mixed. On **variable selection**, all three methods frequently retain the relevant predictor, including the interaction-only $X_1$ of Simulation 2, but none reliably excludes irrelevant predictors with many categories. The best exact active-set recovery rate was `{python} f"{summary1['Exact_Selection'].max():.0%}"` in Simulation 1 and `{python} f"{summary2['Exact_Selection'].max():.1%}"` in Simulation 2. On **category fusion**, adaptive ordinal fusion achieved the highest mean ARI (`{python} f"{summary1.loc['Adaptive Ordinal Fusion', 'ARI_X2']:.2f}"` in Simulation 1 and `{python} f"{summary2.loc['Adaptive Ordinal Fusion', 'ARI_X1']:.2f}"` in Simulation 2). In these simulations, nominal fusion with nonadaptive frequency-based weights improved partition recovery over the lasso for scalar category effects, but not for curve-valued effects. The lasso directly encourages fusion only with the reference category.
 
-We therefore recommend fusion penalties with adaptive weights whenever the goal is to identify which categories share an effect. Ordering should be exploited only when it is genuinely known, and curve-level effects should be fused with a group penalty. When the goal is prediction alone, the lasso is competitive and was the most accurate method for the curve-valued effects of Simulation 2. In either case, if the structure itself is of interest, the tuning rule should favor sparser models than minimum cross-validation error selects, since the selected models were several times larger than the true model in both simulations.
+These results support adaptive ordinal fusion as a candidate when identifying shared category effects is the goal and a defensible category ordering is available. The comparison does not isolate the contribution of adaptive weighting from that of ordering. For curve-valued effects, penalties acting on whole coefficient blocks are a promising extension, but their performance was not tested here. When the goal is prediction alone, the lasso was the most accurate method in Simulation 2. If the structure itself is of interest, tuning rules that favor sparser models deserve further study.
