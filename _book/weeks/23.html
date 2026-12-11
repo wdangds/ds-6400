@@ -490,7 +490,6 @@ window.Quarto = {
 <li><strong>Variable selection</strong>. Can a method correctly identify which categorical predictors matter?</li>
 <li><strong>Category fusion</strong>. Can a method correctly identify categories that have identical effects?</li>
 </ol>
-<p>Predictive performance is reported as a supporting measure: a method that recovers the structure should also estimate the regression function well, but good prediction alone does not imply correct structure. The methodology, computation and evaluation sections below are developed for Simulation 1. Simulation 2 reuses them and describes only what changes.</p>
 </section>
 <section id="simulation-1-data-generation-mechanism" class="level2" data-number="2">
 <h2 data-number="2" class="anchored" data-anchor-id="simulation-1-data-generation-mechanism"><span class="header-section-number">2</span> Simulation 1: data generation mechanism</h2>
@@ -528,7 +527,7 @@ f_2(r) = \begin{cases}
 </section>
 <section id="computational-implementation" class="level3" data-number="2.3">
 <h3 data-number="2.3" class="anchored" data-anchor-id="computational-implementation"><span class="header-section-number">2.3</span> Computational implementation</h3>
-<div id="664a5eea" class="cell" data-execution_count="1">
+<div id="ab07307c" class="cell" data-execution_count="1">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb1"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb1-1"><a href="#cb1-1" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> numpy <span class="im">as</span> np</span>
 <span id="cb1-2"><a href="#cb1-2" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> pandas <span class="im">as</span> pd</span>
 <span id="cb1-3"><a href="#cb1-3" aria-hidden="true" tabindex="-1"></a><span class="im">import</span> matplotlib.pyplot <span class="im">as</span> plt</span>
@@ -541,7 +540,7 @@ f_2(r) = \begin{cases}
 <span id="cb1-10"><a href="#cb1-10" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.model_selection <span class="im">import</span> KFold</span>
 <span id="cb1-11"><a href="#cb1-11" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> sklearn.metrics <span class="im">import</span> adjusted_rand_score</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="d75f7358" class="cell" data-execution_count="2">
+<div id="f802d9a6" class="cell" data-execution_count="2">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb2"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb2-1"><a href="#cb2-1" aria-hidden="true" tabindex="-1"></a>N <span class="op">=</span> <span class="dv">200</span></span>
 <span id="cb2-2"><a href="#cb2-2" aria-hidden="true" tabindex="-1"></a>B <span class="op">=</span> <span class="dv">500</span></span>
 <span id="cb2-3"><a href="#cb2-3" aria-hidden="true" tabindex="-1"></a>N_TEST <span class="op">=</span> <span class="dv">2000</span></span>
@@ -560,7 +559,7 @@ f_2(r) = \begin{cases}
 <span id="cb2-16"><a href="#cb2-16" aria-hidden="true" tabindex="-1"></a>        <span class="fl">1.75</span>, <span class="fl">1.75</span>, <span class="fl">1.75</span>,</span>
 <span id="cb2-17"><a href="#cb2-17" aria-hidden="true" tabindex="-1"></a>        <span class="fl">2.75</span>, <span class="fl">2.75</span>, <span class="fl">2.75</span>, <span class="fl">2.75</span>])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="1ad0bc06" class="cell" data-execution_count="3">
+<div id="34f0629f" class="cell" data-execution_count="3">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb3"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb3-1"><a href="#cb3-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> generate_dataset(n, rng):</span>
@@ -582,7 +581,7 @@ f_2(r) = \begin{cases}
 </details>
 </div>
 <p>Next, we generate the collection of independent simulation datasets.</p>
-<div id="d41009a3" class="cell" data-execution_count="4">
+<div id="1f2c32e6" class="cell" data-execution_count="4">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb4"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb4-1"><a href="#cb4-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> generate_datasets(n_datasets<span class="op">=</span><span class="dv">500</span>, n<span class="op">=</span><span class="dv">200</span>, seed<span class="op">=</span><span class="dv">6400</span>, generator<span class="op">=</span>generate_dataset):</span>
@@ -595,7 +594,7 @@ f_2(r) = \begin{cases}
 <span id="cb4-8"><a href="#cb4-8" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> datasets</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="07b6fc77" class="cell" data-execution_count="5">
+<div id="7703a514" class="cell" data-execution_count="5">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb5"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb5-1"><a href="#cb5-1" aria-hidden="true" tabindex="-1"></a>datasets <span class="op">=</span> generate_datasets(n_datasets<span class="op">=</span>B, n<span class="op">=</span>N, seed<span class="op">=</span>SEED)</span>
 <span id="cb5-2"><a href="#cb5-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Number of datasets:"</span>, <span class="bu">len</span>(datasets))</span>
 <span id="cb5-3"><a href="#cb5-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Dimensions:"</span>, datasets[<span class="dv">0</span>].shape)</span>
@@ -621,39 +620,39 @@ Dimensions: (200, 4)</code></pre>
 </thead>
 <tbody>
 <tr class="odd">
-<th data-quarto-table-cell-role="th">27</th>
+<th data-quarto-table-cell-role="th">21</th>
+<td>2</td>
+<td>5</td>
+<td>12</td>
+<td>2.513541</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">93</th>
+<td>2</td>
+<td>6</td>
+<td>5</td>
+<td>1.751835</td>
+</tr>
+<tr class="odd">
+<th data-quarto-table-cell-role="th">137</th>
 <td>3</td>
+<td>8</td>
+<td>16</td>
+<td>2.204531</td>
+</tr>
+<tr class="even">
+<th data-quarto-table-cell-role="th">66</th>
 <td>3</td>
 <td>4</td>
-<td>-0.091694</td>
-</tr>
-<tr class="even">
-<th data-quarto-table-cell-role="th">195</th>
-<td>3</td>
-<td>3</td>
-<td>14</td>
-<td>1.294939</td>
+<td>12</td>
+<td>1.550375</td>
 </tr>
 <tr class="odd">
-<th data-quarto-table-cell-role="th">178</th>
-<td>1</td>
-<td>8</td>
-<td>20</td>
-<td>2.541798</td>
-</tr>
-<tr class="even">
-<th data-quarto-table-cell-role="th">75</th>
-<td>3</td>
-<td>7</td>
-<td>6</td>
-<td>3.031316</td>
-</tr>
-<tr class="odd">
-<th data-quarto-table-cell-role="th">174</th>
+<th data-quarto-table-cell-role="th">5</th>
 <td>2</td>
 <td>10</td>
-<td>9</td>
-<td>4.911662</td>
+<td>15</td>
+<td>2.253970</td>
 </tr>
 </tbody>
 </table>
@@ -666,7 +665,7 @@ Dimensions: (200, 4)</code></pre>
 <section id="visualization-of-the-data-generation-mechanism" class="level3" data-number="2.4">
 <h3 data-number="2.4" class="anchored" data-anchor-id="visualization-of-the-data-generation-mechanism"><span class="header-section-number">2.4</span> Visualization of the data generation mechanism</h3>
 <p>The conditional expectation provides the population relationship of interest. We visualize this relationship alongside the empirical observations from a dataset.</p>
-<div id="f70c9034" class="cell" data-execution_count="6">
+<div id="8073035f" class="cell" data-execution_count="6">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb7"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb7-1"><a href="#cb7-1" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> datasets[<span class="dv">0</span>]</span>
 <span id="cb7-2"><a href="#cb7-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb7-3"><a href="#cb7-3" aria-hidden="true" tabindex="-1"></a>rng_plot <span class="op">=</span> np.random.default_rng(SEED)</span>
@@ -746,7 +745,7 @@ p = \sum_{j=1}^3 (K_j -1) = 30
 <section id="matrix-representation" class="level4" data-number="3.1.3">
 <h4 data-number="3.1.3" class="anchored" data-anchor-id="matrix-representation"><span class="header-section-number">3.1.3</span> Matrix representation</h4>
 <p>Stacking the reference-coded dummy blocks <span class="math inline">\(X_j \in \R^{N\times (K_j-1)}\)</span> and coefficient blocks <span class="math inline">\(\beta_j = (\beta_{j2}, \ldots, \beta_{jK_j})^\top\)</span> gives <span class="math inline">\(\mathbf y = \beta_0 \mathbf 1_{N} + X\boldsymbol \beta + \boldsymbol\epsilon\)</span> with <span class="math inline">\(X = [X_1\ X_2\ X_3] \in \R^{N\times 30}\)</span> and <span class="math inline">\(\boldsymbol\beta \in \R^{30}\)</span>.</p>
-<div id="b2095e7c" class="cell" data-execution_count="7">
+<div id="08c00966" class="cell" data-execution_count="7">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb8"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb8-1"><a href="#cb8-1" aria-hidden="true" tabindex="-1"></a>GROUPS <span class="op">=</span> {}</span>
@@ -768,7 +767,7 @@ p = \sum_{j=1}^3 (K_j -1) = 30
 <span id="cb8-17"><a href="#cb8-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> X, y</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="154bcb17" class="cell" data-execution_count="8">
+<div id="52eb278f" class="cell" data-execution_count="8">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb9"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb9-1"><a href="#cb9-1" aria-hidden="true" tabindex="-1"></a>X, y <span class="op">=</span> make_design(datasets[<span class="dv">0</span>])</span>
 <span id="cb9-2"><a href="#cb9-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Design matrix:"</span>, X.shape)</span>
 <span id="cb9-3"><a href="#cb9-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Response:"</span>, y.shape)</span>
@@ -783,7 +782,7 @@ X3 [11 12 13 14 15 16 17 18 19 20 21 22 23 24 25 26 27 28 29]</code></pre>
 </div>
 </div>
 <p>The design matrix always retains all 30 columns, including columns corresponding to categories that may be absent from a particular cross-validation training fold.</p>
-<div id="c3a81065" class="cell" data-execution_count="9">
+<div id="e9c88541" class="cell" data-execution_count="9">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb11"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb11-1"><a href="#cb11-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">9</span>, <span class="dv">5</span>))</span>
 <span id="cb11-2"><a href="#cb11-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb11-3"><a href="#cb11-3" aria-hidden="true" tabindex="-1"></a>ax.imshow(X[:<span class="dv">50</span>], cmap<span class="op">=</span><span class="st">"Greys"</span>, aspect<span class="op">=</span><span class="st">"auto"</span>,</span>
@@ -895,7 +894,7 @@ J_L(\boldsymbol \beta) = \sum_{j=1}^3 \sum_{r=2}^{K_j} |\beta_{jr}|
 <section id="computational-implementation-1" class="level4" data-number="3.4.3">
 <h4 data-number="3.4.3" class="anchored" data-anchor-id="computational-implementation-1"><span class="header-section-number">3.4.3</span> Computational implementation</h4>
 <p>The penalty can be represented using <code>cvxpy</code>.</p>
-<div id="dabea1d0" class="cell" data-execution_count="10">
+<div id="6ba4ad62" class="cell" data-execution_count="10">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb12"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb12-1"><a href="#cb12-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> penalty_lasso(beta, Xc, yc, data):</span>
@@ -964,7 +963,7 @@ J_F(\boldsymbol \beta) = \|WD\boldsymbol \beta\|_1.
 </section>
 <section id="construction-of-the-difference-matrix" class="level4" data-number="3.5.4">
 <h4 data-number="3.5.4" class="anchored" data-anchor-id="construction-of-the-difference-matrix"><span class="header-section-number">3.5.4</span> Construction of the difference matrix</h4>
-<div id="61974a2d" class="cell" data-execution_count="11">
+<div id="c7ce3d0e" class="cell" data-execution_count="11">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb13"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb13-1"><a href="#cb13-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> make_difference_matrix(adjacent<span class="op">=</span><span class="va">False</span>):</span>
@@ -989,7 +988,7 @@ J_F(\boldsymbol \beta) = \|WD\boldsymbol \beta\|_1.
 <span id="cb13-20"><a href="#cb13-20" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.vstack(rows), pairs</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="a53302f7" class="cell" data-execution_count="12">
+<div id="1c40806a" class="cell" data-execution_count="12">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb14"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb14-1"><a href="#cb14-1" aria-hidden="true" tabindex="-1"></a>D, PAIRS <span class="op">=</span> make_difference_matrix()</span>
 <span id="cb14-2"><a href="#cb14-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb14-3"><a href="#cb14-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(D.shape)</span>
@@ -1002,7 +1001,7 @@ J_F(\boldsymbol \beta) = \|WD\boldsymbol \beta\|_1.
 </div>
 </div>
 <p>Because the difference matrix depends only on the declared category levels, it can be constructed once and reused throughout the experiment.</p>
-<div id="9101cf14" class="cell" data-execution_count="13">
+<div id="3eb23716" class="cell" data-execution_count="13">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb16"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb16-1"><a href="#cb16-1" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">8</span>,<span class="dv">6</span>))</span>
 <span id="cb16-2"><a href="#cb16-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb16-3"><a href="#cb16-3" aria-hidden="true" tabindex="-1"></a>im <span class="op">=</span> ax.imshow(D, vmin<span class="op">=-</span><span class="dv">1</span>, vmax<span class="op">=</span><span class="dv">1</span>, aspect<span class="op">=</span><span class="st">"auto"</span>, interpolation<span class="op">=</span><span class="st">"nearest"</span>)</span>
@@ -1038,7 +1037,7 @@ w^{(j)}_{rs} = \frac{1}{K_j}\sqrt{\frac{n_{jr} + n_{js}}{N}}
 n_{jr} = \sum_{i=1}^N \mathbf I_{(X_{ij}= r)}
 \]</span></p>
 <p>is the observed frequency of category <span class="math inline">\(r\)</span> within predictor <span class="math inline">\(j\)</span>. This weighting accounts for category frequencies and the number of categories associated with each predictor. It moderates the effect of comparing a predictor with few categories against one with many pairwise differences. The weights must be calculated separately for every training sample, including the training portions of cross-validation folds.</p>
-<div id="67348cfb" class="cell" data-execution_count="14">
+<div id="f9d8ecb1" class="cell" data-execution_count="14">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb17"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb17-1"><a href="#cb17-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fusion_weights(data, pairs<span class="op">=</span>PAIRS, adjacent<span class="op">=</span><span class="va">False</span>):</span>
@@ -1059,7 +1058,7 @@ n_{jr} = \sum_{i=1}^N \mathbf I_{(X_{ij}= r)}
 <span id="cb17-16"><a href="#cb17-16" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.asarray(weights)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="1b98386d" class="cell" data-execution_count="15">
+<div id="7118c521" class="cell" data-execution_count="15">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb18"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb18-1"><a href="#cb18-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> penalty_fusion(beta, Xc, yc, data):</span>
@@ -1076,7 +1075,7 @@ J_F(\boldsymbol \beta) &amp;= \|WD\beta\|_1
 \end{aligned}
 \]</span></p>
 <p>Both therefore belong to the generalized lasso framework of <span class="citation" data-cites="tibshiraniSolutionPathGeneralized2011">Tibshirani and Taylor (<a href="../references.html#ref-tibshiraniSolutionPathGeneralized2011" role="doc-biblioref">2011</a>)</span>.</p>
-<div id="9f12254e" class="cell" data-execution_count="16">
+<div id="143f2432" class="cell" data-execution_count="16">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb19"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb19-1"><a href="#cb19-1" aria-hidden="true" tabindex="-1"></a>PENALTIES <span class="op">=</span> {<span class="st">"Lasso"</span>: penalty_lasso,</span>
 <span id="cb19-2"><a href="#cb19-2" aria-hidden="true" tabindex="-1"></a>            <span class="st">"Fusion"</span>: penalty_fusion}</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
@@ -1094,7 +1093,7 @@ J_{OF}(\boldsymbol \beta) = \sum_j \sum_{r=2}^{K_j} w_r^{(j)} |\beta_{jr} -\beta
 J_{\text{AOF}} (\boldsymbol \beta) = \sum_j \sum_{r=2}^{K_j} \frac{w_r^{(j)}}{|\tilde \beta_{jr} - \tilde \beta_{j, r-1}| +\delta} |\beta_{jr} -\beta_{j, r-1}|
 \]</span></p>
 <p>Here <span class="math inline">\(\tilde{\boldsymbol\beta}\)</span> is the preliminary least-squares estimate and <span class="math inline">\(\delta &gt; 0\)</span> is a small constant (<span class="math inline">\(\delta = 0.05\,\mathrm{SD}(\mathbf y_c)\)</span> in our implementation). Differences that are small in the pilot fit receive large weights and are fused early, whereas large pilot differences are penalized lightly, reducing the shrinkage bias of genuinely distinct effects. Only the adaptive version is included in the simulation.</p>
-<div id="f06627ae" class="cell" data-execution_count="17">
+<div id="2e5225ec" class="cell" data-execution_count="17">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb20"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb20-1"><a href="#cb20-1" aria-hidden="true" tabindex="-1"></a>D_ADJ, PAIRS_ADJ <span class="op">=</span> make_difference_matrix(adjacent<span class="op">=</span><span class="va">True</span>)</span>
@@ -1153,7 +1152,7 @@ s_J = \frac{\Delta L}{J(\tilde{\boldsymbol \beta})}
 \lambda = t s_J,
 \]</span></p>
 <p>where <span class="math inline">\(t\in \mathcal T\)</span> is a dimensionless regularization multiplier. We use the same logarithmic multiplier grid for each convex penalty:</p>
-<div id="8c9f2f7d" class="cell" data-execution_count="18">
+<div id="7b6c6f6a" class="cell" data-execution_count="18">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb21"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb21-1"><a href="#cb21-1" aria-hidden="true" tabindex="-1"></a>RATIOS <span class="op">=</span> np.geomspace(<span class="dv">100</span>, <span class="fl">1e-4</span>, <span class="dv">31</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 <p>This spans strong and weak regularization regimes. Because <span class="math inline">\(s_J\)</span> is computed separately from each training sample, the numerical regularization parameters depend only on the data available to the estimation procedure. The calibration in <a href="#eq-week23-regularization-scale" class="quarto-xref">Equation&nbsp;<span>6</span></a> is an experimental design choice.</p>
@@ -1163,7 +1162,7 @@ s_J = \frac{\Delta L}{J(\tilde{\boldsymbol \beta})}
 <h3 data-number="4.3" class="anchored" data-anchor-id="implementation-of-the-common-estimator"><span class="header-section-number">4.3</span> Implementation of the common estimator</h3>
 <section id="training-quantities" class="level4" data-number="4.3.1">
 <h4 data-number="4.3.1" class="anchored" data-anchor-id="training-quantities"><span class="header-section-number">4.3.1</span> Training quantities</h4>
-<div id="b6bea764" class="cell" data-execution_count="19">
+<div id="5aeeb7d0" class="cell" data-execution_count="19">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb22"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb22-1"><a href="#cb22-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> training_quantites(data, design<span class="op">=</span>make_design):</span>
@@ -1198,7 +1197,7 @@ s_J = \frac{\Delta L}{J(\tilde{\boldsymbol \beta})}
 </section>
 <section id="penalty-calibration" class="level4" data-number="4.3.2">
 <h4 data-number="4.3.2" class="anchored" data-anchor-id="penalty-calibration"><span class="header-section-number">4.3.2</span> Penalty calibration</h4>
-<div id="dfe89e72" class="cell" data-execution_count="20">
+<div id="34a60860" class="cell" data-execution_count="20">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb23"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb23-1"><a href="#cb23-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> penalty_scale(beta, penalty, q):</span>
@@ -1217,7 +1216,7 @@ s_J = \frac{\Delta L}{J(\tilde{\boldsymbol \beta})}
 </section>
 <section id="optimization-solver" class="level4" data-number="4.3.3">
 <h4 data-number="4.3.3" class="anchored" data-anchor-id="optimization-solver"><span class="header-section-number">4.3.3</span> Optimization solver</h4>
-<div id="c1754e21" class="cell" data-execution_count="21">
+<div id="fa7bc466" class="cell" data-execution_count="21">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb24"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb24-1"><a href="#cb24-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> solve_problem(problem):</span>
@@ -1253,7 +1252,7 @@ s_J = \frac{\Delta L}{J(\tilde{\boldsymbol \beta})}
 </section>
 <section id="regularization-path-estimation" class="level4" data-number="4.3.4">
 <h4 data-number="4.3.4" class="anchored" data-anchor-id="regularization-path-estimation"><span class="header-section-number">4.3.4</span> Regularization-path estimation</h4>
-<div id="b993a354" class="cell" data-execution_count="22">
+<div id="22301ed5" class="cell" data-execution_count="22">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb25"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb25-1"><a href="#cb25-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> fit_path(data, method, ratios, design<span class="op">=</span>make_design, penalties<span class="op">=</span>PENALTIES):</span>
@@ -1289,7 +1288,7 @@ s_J = \frac{\Delta L}{J(\tilde{\boldsymbol \beta})}
 <section id="visualization-of-regularization-paths" class="level3" data-number="4.4">
 <h3 data-number="4.4" class="anchored" data-anchor-id="visualization-of-regularization-paths"><span class="header-section-number">4.4</span> Visualization of regularization paths</h3>
 <p>Before conducting the complete simulation, it is useful to examine how individual category effects evolve as the regularization strength changes. This provides a direct demonstration of the mathematical distinction between coefficient shrinkage and category fusion.</p>
-<div id="452ed79a" class="cell" data-execution_count="23">
+<div id="5442c55b" class="cell" data-execution_count="23">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb26"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb26-1"><a href="#cb26-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> plot_regularization_path(data, method):</span>
@@ -1310,7 +1309,7 @@ s_J = \frac{\Delta L}{J(\tilde{\boldsymbol \beta})}
 <span id="cb26-16"><a href="#cb26-16" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="35651d8a" class="cell" data-execution_count="24">
+<div id="f741a747" class="cell" data-execution_count="24">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb27"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb27-1"><a href="#cb27-1" aria-hidden="true" tabindex="-1"></a>plot_regularization_path(datasets[<span class="dv">0</span>], <span class="st">"Lasso"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
@@ -1320,7 +1319,7 @@ s_J = \frac{\Delta L}{J(\tilde{\boldsymbol \beta})}
 </div>
 </div>
 </div>
-<div id="c9308912" class="cell" data-execution_count="25">
+<div id="ce29d69f" class="cell" data-execution_count="25">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb28"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb28-1"><a href="#cb28-1" aria-hidden="true" tabindex="-1"></a>plot_regularization_path(datasets[<span class="dv">0</span>], <span class="st">"Fusion"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
@@ -1330,7 +1329,7 @@ s_J = \frac{\Delta L}{J(\tilde{\boldsymbol \beta})}
 </div>
 </div>
 </div>
-<div id="f45ae530" class="cell" data-execution_count="26">
+<div id="9c3ebc4c" class="cell" data-execution_count="26">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb29"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb29-1"><a href="#cb29-1" aria-hidden="true" tabindex="-1"></a>plot_regularization_path(datasets[<span class="dv">0</span>], <span class="st">"Adaptive Ordinal Fusion"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
@@ -1370,7 +1369,7 @@ s_J = \frac{\Delta L}{J(\tilde{\boldsymbol \beta})}
 </section>
 <section id="computational-implementation-2" class="level4" data-number="4.5.2">
 <h4 data-number="4.5.2" class="anchored" data-anchor-id="computational-implementation-2"><span class="header-section-number">4.5.2</span> Computational implementation</h4>
-<div id="7f1c0595" class="cell" data-execution_count="27">
+<div id="c82b66dc" class="cell" data-execution_count="27">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb30"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb30-1"><a href="#cb30-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> tune_and_fit(data, method, folds, ratios<span class="op">=</span>RATIOS, design<span class="op">=</span>make_design, penalties<span class="op">=</span>PENALTIES):</span>
@@ -1400,7 +1399,7 @@ s_J = \frac{\Delta L}{J(\tilde{\boldsymbol \beta})}
 </details>
 </div>
 <p>Now we demonstrate using one simulation replication.</p>
-<div id="dc828f35" class="cell" data-execution_count="28">
+<div id="c77cc43a" class="cell" data-execution_count="28">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb31"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb31-1"><a href="#cb31-1" aria-hidden="true" tabindex="-1"></a>data <span class="op">=</span> datasets[<span class="dv">0</span>]</span>
 <span id="cb31-2"><a href="#cb31-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb31-3"><a href="#cb31-3" aria-hidden="true" tabindex="-1"></a>folds <span class="op">=</span> <span class="bu">list</span>(KFold(n_splits <span class="op">=</span> N_FOLDS,</span>
@@ -1411,7 +1410,7 @@ s_J = \frac{\Delta L}{J(\tilde{\boldsymbol \beta})}
 <span id="cb31-8"><a href="#cb31-8" aria-hidden="true" tabindex="-1"></a>fitted_fusion <span class="op">=</span> tune_and_fit(data, method<span class="op">=</span><span class="st">"Fusion"</span>, folds <span class="op">=</span> folds)</span>
 <span id="cb31-9"><a href="#cb31-9" aria-hidden="true" tabindex="-1"></a>fitted_adaptive <span class="op">=</span> tune_and_fit(data, method<span class="op">=</span><span class="st">"Adaptive Ordinal Fusion"</span>, folds <span class="op">=</span> folds)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="ff1247aa" class="cell" data-execution_count="29">
+<div id="04a0ab99" class="cell" data-execution_count="29">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb32"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb32-1"><a href="#cb32-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> plot_cv(fitted, method):</span>
@@ -1443,7 +1442,7 @@ s_J = \frac{\Delta L}{J(\tilde{\boldsymbol \beta})}
 <span id="cb32-27"><a href="#cb32-27" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="9e1e6001" class="cell" data-execution_count="30">
+<div id="95f27ef8" class="cell" data-execution_count="30">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb33"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb33-1"><a href="#cb33-1" aria-hidden="true" tabindex="-1"></a>plot_cv(fitted_lasso, <span class="st">"Lasso"</span>)</span>
 <span id="cb33-2"><a href="#cb33-2" aria-hidden="true" tabindex="-1"></a>plot_cv(fitted_fusion, <span class="st">"Fusion"</span>)</span>
 <span id="cb33-3"><a href="#cb33-3" aria-hidden="true" tabindex="-1"></a>plot_cv(fitted_adaptive, <span class="st">"Adaptive Ordinal Fusion"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -1503,7 +1502,7 @@ f_2(r) \in \{0.5, 1, 1.75, 2.75\}
 \mathcal P_3^* &amp;= \{\{1, \ldots, 20\}\}
 \end{aligned}
 \]</span></p>
-<div id="14e5edef" class="cell" data-execution_count="31">
+<div id="f6d493d7" class="cell" data-execution_count="31">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb34"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb34-1"><a href="#cb34-1" aria-hidden="true" tabindex="-1"></a>TRUE_PARTITIONS <span class="op">=</span> {</span>
 <span id="cb34-2"><a href="#cb34-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"X1"</span>: np.zeros(<span class="dv">3</span>, dtype<span class="op">=</span><span class="bu">int</span>),</span>
 <span id="cb34-3"><a href="#cb34-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"X2"</span>: np.array([</span>
@@ -1534,7 +1533,7 @@ f_2(r) \in \{0.5, 1, 1.75, 2.75\}
 \mathrm{ISE}(\hat f) = \frac{1}{600} \sum_{r_1=1}^3 \sum_{r_2=1}^{10} \sum_{r_3=1}^{20} \left[\hat f(r_1, r_2, r_3) - f_2(r_2) \right]^2 .
 \]</span></p>
 <p>Test MSE is reported in the summary table, while the figures use ISE because it isolates the error in estimating the conditional mean from noise.</p>
-<div id="bc54feaf" class="cell" data-execution_count="32">
+<div id="cbe90a39" class="cell" data-execution_count="32">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb35"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb35-1"><a href="#cb35-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> itertools <span class="im">import</span> product</span>
 <span id="cb35-2"><a href="#cb35-2" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb35-3"><a href="#cb35-3" aria-hidden="true" tabindex="-1"></a>population_grid <span class="op">=</span> pd.DataFrame(<span class="bu">list</span>(product(</span>
@@ -1545,7 +1544,7 @@ f_2(r) \in \{0.5, 1, 1.75, 2.75\}
 <span id="cb35-8"><a href="#cb35-8" aria-hidden="true" tabindex="-1"></a></span>
 <span id="cb35-9"><a href="#cb35-9" aria-hidden="true" tabindex="-1"></a>X_POP, MU_POP <span class="op">=</span> make_design(population_grid)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="59741f09" class="cell" data-execution_count="33">
+<div id="0806bd29" class="cell" data-execution_count="33">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb36"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb36-1"><a href="#cb36-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> prediction_metrics(fitted, test_data):</span>
@@ -1580,10 +1579,10 @@ f_2(r) \in \{0.5, 1, 1.75, 2.75\}
 |\hat \beta_r - \hat \beta_s | \leq \tau
 \]</span></p>
 <p>is not transitive, so to ensure that the estimated categories form a valid partition, we sort the estimated effects and construct groups whose maximum within-group difference does not exceed <span class="math inline">\(\tau\)</span>.</p>
-<div id="4c2ab324" class="cell" data-execution_count="34">
+<div id="e902a2b4" class="cell" data-execution_count="34">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb37"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb37-1"><a href="#cb37-1" aria-hidden="true" tabindex="-1"></a>TOL <span class="op">=</span> <span class="fl">1e-5</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="9be3b3d1" class="cell" data-execution_count="35">
+<div id="369b8d26" class="cell" data-execution_count="35">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb38"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb38-1"><a href="#cb38-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> recover_effects(beta):</span>
@@ -1650,7 +1649,7 @@ V_m^{(b)} = \mathbf I_{(\hat S_m^{(b)} = S^*)}.
 </section>
 <section id="unified-evaluation-implementation" class="level3" data-number="5.6">
 <h3 data-number="5.6" class="anchored" data-anchor-id="unified-evaluation-implementation"><span class="header-section-number">5.6</span> Unified evaluation implementation</h3>
-<div id="16232110" class="cell" data-execution_count="36">
+<div id="15436f67" class="cell" data-execution_count="36">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb39"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb39-1"><a href="#cb39-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> evaluate_model(fitted, test_data, tol<span class="op">=</span>TOL):</span>
@@ -1724,7 +1723,7 @@ V_m^{(b)} = \mathbf I_{(\hat S_m^{(b)} = S^*)}.
 <p>To preserve the independence of the evaluation stage, separate random number streams are used for the training simulation and the test-data generation.</p>
 <section id="configuration-of-estimation-methods" class="level4" data-number="6.1.1">
 <h4 data-number="6.1.1" class="anchored" data-anchor-id="configuration-of-estimation-methods"><span class="header-section-number">6.1.1</span> Configuration of estimation methods</h4>
-<div id="c48055d2" class="cell" data-execution_count="37">
+<div id="1ae8d8fb" class="cell" data-execution_count="37">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb40"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb40-1"><a href="#cb40-1" aria-hidden="true" tabindex="-1"></a>METHODS <span class="op">=</span> [<span class="st">"Lasso"</span>,</span>
 <span id="cb40-2"><a href="#cb40-2" aria-hidden="true" tabindex="-1"></a>            <span class="st">"Fusion"</span>,</span>
 <span id="cb40-3"><a href="#cb40-3" aria-hidden="true" tabindex="-1"></a>            <span class="st">"Adaptive Ordinal Fusion"</span>,</span>
@@ -1734,7 +1733,7 @@ V_m^{(b)} = \mathbf I_{(\hat S_m^{(b)} = S^*)}.
 </section>
 <section id="main-simulation-implementation" class="level4" data-number="6.1.2">
 <h4 data-number="6.1.2" class="anchored" data-anchor-id="main-simulation-implementation"><span class="header-section-number">6.1.2</span> Main simulation implementation</h4>
-<div id="f8cca95c" class="cell" data-execution_count="38">
+<div id="7eb99ecf" class="cell" data-execution_count="38">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb41"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb41-1"><a href="#cb41-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run_replication(data, replication, methods, seed,</span>
@@ -1764,7 +1763,7 @@ V_m^{(b)} = \mathbf I_{(\hat S_m^{(b)} = S^*)}.
 <span id="cb41-25"><a href="#cb41-25" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> records</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="1e6be0a2" class="cell" data-execution_count="39">
+<div id="1330fee6" class="cell" data-execution_count="39">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb42"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb42-1"><a href="#cb42-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> joblib <span class="im">import</span> Parallel, delayed, parallel_config</span>
@@ -1789,7 +1788,7 @@ V_m^{(b)} = \mathbf I_{(\hat S_m^{(b)} = S^*)}.
 <section id="preliminary-computational-verification" class="level4" data-number="6.1.3">
 <h4 data-number="6.1.3" class="anchored" data-anchor-id="preliminary-computational-verification"><span class="header-section-number">6.1.3</span> Preliminary computational verification</h4>
 <p>Before conducting the complete experiment, a small number of replications can be used to verify the implementation.</p>
-<div id="d14bac11" class="cell" data-execution_count="40">
+<div id="64714fa3" class="cell" data-execution_count="40">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb43"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb43-1"><a href="#cb43-1" aria-hidden="true" tabindex="-1"></a>pilot_results <span class="op">=</span> run_simulation_parallel(</span>
 <span id="cb43-2"><a href="#cb43-2" aria-hidden="true" tabindex="-1"></a>    datasets<span class="op">=</span>datasets[:<span class="dv">3</span>],</span>
 <span id="cb43-3"><a href="#cb43-3" aria-hidden="true" tabindex="-1"></a>    methods<span class="op">=</span>METHODS,</span>
@@ -1905,7 +1904,7 @@ V_m^{(b)} = \mathbf I_{(\hat S_m^{(b)} = S^*)}.
 500 \times 3 \times (5+1) \times 31 = 279000
 \]</span></p>
 <p>convex optimization solves.</p>
-<div id="31b69cab" class="cell" data-execution_count="41">
+<div id="aaca238f" class="cell" data-execution_count="41">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb44"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb44-1"><a href="#cb44-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> REFRESH_WEEK23_SIMULATIONS <span class="kw">or</span> <span class="kw">not</span> Path(<span class="st">"categorical_simulation_results.pkl"</span>).is_file():</span>
 <span id="cb44-2"><a href="#cb44-2" aria-hidden="true" tabindex="-1"></a>    results <span class="op">=</span> run_simulation_parallel(datasets,</span>
 <span id="cb44-3"><a href="#cb44-3" aria-hidden="true" tabindex="-1"></a>         METHODS,</span>
@@ -1913,7 +1912,7 @@ V_m^{(b)} = \mathbf I_{(\hat S_m^{(b)} = S^*)}.
 <span id="cb44-5"><a href="#cb44-5" aria-hidden="true" tabindex="-1"></a>         seed<span class="op">=</span>SEED <span class="op">+</span> <span class="dv">1</span>)</span>
 <span id="cb44-6"><a href="#cb44-6" aria-hidden="true" tabindex="-1"></a>    results.to_pickle(<span class="st">"categorical_simulation_results.pkl"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="436cdcd3" class="cell" data-execution_count="42">
+<div id="b6744a07" class="cell" data-execution_count="42">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb45"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb45-1"><a href="#cb45-1" aria-hidden="true" tabindex="-1"></a>results <span class="op">=</span> pd.read_pickle(<span class="st">"categorical_simulation_results.pkl"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
@@ -1933,7 +1932,7 @@ s_m = \sqrt{\frac{1}{B-1}\sum_{b=1}^B (T_m^{(b)} - \overline T_m)^2}
 \mathrm{MCSE}(\overline T_m) = \frac{s_m}{\sqrt{B}}
 \]</span></p>
 <p>The standard deviation describes variability across simulated datasets, whereas the MCSE describes the precision with which the expected performance has been estimated. For a binary indicator such as exact variable selection, the MCSE is <span class="math inline">\(\sqrt{\pi_m (1-\pi_m)/B}\)</span>, which is largest at <span class="math inline">\(\pi_m = 0.5\)</span>, where it equals <span class="math inline">\(\sqrt{0.25/500} \approx 0.0224\)</span>. Estimated recovery proportions therefore have Monte Carlo standard errors of at most about 2.2 percentage points.</p>
-<div id="35bd00e0" class="cell" data-execution_count="43">
+<div id="1920f326" class="cell" data-execution_count="43">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb46"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb46-1"><a href="#cb46-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> matplotlib.ticker <span class="im">import</span> PercentFormatter</span>
@@ -1994,7 +1993,7 @@ s_m = \sqrt{\frac{1}{B-1}\sum_{b=1}^B (T_m^{(b)} - \overline T_m)^2}
 </div>
 <section id="summary-table" class="level4" data-number="6.2.1">
 <h4 data-number="6.2.1" class="anchored" data-anchor-id="summary-table"><span class="header-section-number">6.2.1</span> Summary table</h4>
-<div id="8bd9b2b7" class="cell" data-execution_count="44">
+<div id="5a15472e" class="cell" data-execution_count="44">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb47"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb47-1"><a href="#cb47-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> IPython.display <span class="im">import</span> display</span>
@@ -2011,7 +2010,7 @@ s_m = \sqrt{\frac{1}{B-1}\sum_{b=1}^B (T_m^{(b)} - \overline T_m)^2}
 <span id="cb47-12"><a href="#cb47-12" aria-hidden="true" tabindex="-1"></a>                .set_properties(<span class="op">**</span>{<span class="st">"font-size"</span>: <span class="st">"0.85em"</span>}))</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="b50fd750" class="cell" data-execution_count="45">
+<div id="54cee090" class="cell" data-execution_count="45">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb48"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb48-1"><a href="#cb48-1" aria-hidden="true" tabindex="-1"></a>SUMMARY_SECTIONS <span class="op">=</span> {</span>
 <span id="cb48-2"><a href="#cb48-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Prediction"</span>: {<span class="st">"Test_MSE"</span>: <span class="st">"Test MSE"</span>, <span class="st">"ISE"</span>: <span class="st">"ISE"</span>},</span>
 <span id="cb48-3"><a href="#cb48-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Variable selection"</span>: {</span>
@@ -2023,23 +2022,23 @@ s_m = \sqrt{\frac{1}{B-1}\sum_{b=1}^B (T_m^{(b)} - \overline T_m)^2}
 <span id="cb48-9"><a href="#cb48-9" aria-hidden="true" tabindex="-1"></a>show_summary(results, SUMMARY_SECTIONS)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <style type="text/css">
-#T_9a874_row0_col0, #T_9a874_row0_col1, #T_9a874_row1_col0, #T_9a874_row1_col1, #T_9a874_row2_col0, #T_9a874_row2_col1 {
+#T_86796_row0_col0, #T_86796_row0_col1, #T_86796_row1_col0, #T_86796_row1_col1, #T_86796_row2_col0, #T_86796_row2_col1 {
   font-size: 0.85em;
 }
 </style>
 
-<div id="T_9a874" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
+<div id="T_86796" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
 <figure class="quarto-float quarto-float-tbl figure">
-<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_9a874-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_86796-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Table&nbsp;1: Prediction: Mean ± Monte Carlo SE
 </figcaption>
-<div aria-describedby="T_9a874-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<table id="T_9a874" class="caption-top table table-sm table-striped small">
+<div aria-describedby="T_86796-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table id="T_86796" class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header">
 <th class="blank level0" data-quarto-table-cell-role="th">&nbsp;</th>
-<th id="T_9a874_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Test MSE</th>
-<th id="T_9a874_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">ISE</th>
+<th id="T_86796_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Test MSE</th>
+<th id="T_86796_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">ISE</th>
 </tr>
 <tr class="even">
 <th class="index_name level0" data-quarto-table-cell-role="th">Method</th>
@@ -2049,19 +2048,19 @@ Table&nbsp;1: Prediction: Mean ± Monte Carlo SE
 </thead>
 <tbody>
 <tr class="odd">
-<th id="T_9a874_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
-<td id="T_9a874_row0_col0" class="data row0 col0">1.155 ± 0.003</td>
-<td id="T_9a874_row0_col1" class="data row0 col1">0.155 ± 0.002</td>
+<th id="T_86796_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
+<td id="T_86796_row0_col0" class="data row0 col0">1.155 ± 0.003</td>
+<td id="T_86796_row0_col1" class="data row0 col1">0.155 ± 0.002</td>
 </tr>
 <tr class="even">
-<th id="T_9a874_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
-<td id="T_9a874_row1_col0" class="data row1 col0">1.089 ± 0.002</td>
-<td id="T_9a874_row1_col1" class="data row1 col1">0.089 ± 0.002</td>
+<th id="T_86796_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
+<td id="T_86796_row1_col0" class="data row1 col0">1.089 ± 0.002</td>
+<td id="T_86796_row1_col1" class="data row1 col1">0.089 ± 0.002</td>
 </tr>
 <tr class="odd">
-<th id="T_9a874_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
-<td id="T_9a874_row2_col0" class="data row2 col0">1.066 ± 0.002</td>
-<td id="T_9a874_row2_col1" class="data row2 col1">0.066 ± 0.002</td>
+<th id="T_86796_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
+<td id="T_86796_row2_col0" class="data row2 col0">1.066 ± 0.002</td>
+<td id="T_86796_row2_col1" class="data row2 col1">0.066 ± 0.002</td>
 </tr>
 </tbody>
 </table>
@@ -2071,25 +2070,25 @@ Table&nbsp;1: Prediction: Mean ± Monte Carlo SE
 </div>
 <div class="cell-output cell-output-display">
 <style type="text/css">
-#T_269a5_row0_col0, #T_269a5_row0_col1, #T_269a5_row0_col2, #T_269a5_row0_col3, #T_269a5_row1_col0, #T_269a5_row1_col1, #T_269a5_row1_col2, #T_269a5_row1_col3, #T_269a5_row2_col0, #T_269a5_row2_col1, #T_269a5_row2_col2, #T_269a5_row2_col3 {
+#T_ac8c4_row0_col0, #T_ac8c4_row0_col1, #T_ac8c4_row0_col2, #T_ac8c4_row0_col3, #T_ac8c4_row1_col0, #T_ac8c4_row1_col1, #T_ac8c4_row1_col2, #T_ac8c4_row1_col3, #T_ac8c4_row2_col0, #T_ac8c4_row2_col1, #T_ac8c4_row2_col2, #T_ac8c4_row2_col3 {
   font-size: 0.85em;
 }
 </style>
 
-<div id="T_269a5" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
+<div id="T_ac8c4" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
 <figure class="quarto-float quarto-float-tbl figure">
-<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_269a5-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_ac8c4-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Table&nbsp;2: Variable selection: Mean ± Monte Carlo SE
 </figcaption>
-<div aria-describedby="T_269a5-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<table id="T_269a5" class="caption-top table table-sm table-striped small">
+<div aria-describedby="T_ac8c4-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table id="T_ac8c4" class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header">
 <th class="blank level0" data-quarto-table-cell-role="th">&nbsp;</th>
-<th id="T_269a5_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Exact selection</th>
-<th id="T_269a5_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">Select X1</th>
-<th id="T_269a5_level0_col2" class="col_heading level0 col2" data-quarto-table-cell-role="th">Select X2</th>
-<th id="T_269a5_level0_col3" class="col_heading level0 col3" data-quarto-table-cell-role="th">Select X3</th>
+<th id="T_ac8c4_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Exact selection</th>
+<th id="T_ac8c4_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">Select X1</th>
+<th id="T_ac8c4_level0_col2" class="col_heading level0 col2" data-quarto-table-cell-role="th">Select X2</th>
+<th id="T_ac8c4_level0_col3" class="col_heading level0 col3" data-quarto-table-cell-role="th">Select X3</th>
 </tr>
 <tr class="even">
 <th class="index_name level0" data-quarto-table-cell-role="th">Method</th>
@@ -2101,25 +2100,25 @@ Table&nbsp;2: Variable selection: Mean ± Monte Carlo SE
 </thead>
 <tbody>
 <tr class="odd">
-<th id="T_269a5_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
-<td id="T_269a5_row0_col0" class="data row0 col0">0.014 ± 0.005</td>
-<td id="T_269a5_row0_col1" class="data row0 col1">0.91 ± 0.013</td>
-<td id="T_269a5_row0_col2" class="data row0 col2">1.0 ± 0.0</td>
-<td id="T_269a5_row0_col3" class="data row0 col3">0.972 ± 0.007</td>
+<th id="T_ac8c4_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
+<td id="T_ac8c4_row0_col0" class="data row0 col0">0.014 ± 0.005</td>
+<td id="T_ac8c4_row0_col1" class="data row0 col1">0.91 ± 0.013</td>
+<td id="T_ac8c4_row0_col2" class="data row0 col2">1.0 ± 0.0</td>
+<td id="T_ac8c4_row0_col3" class="data row0 col3">0.972 ± 0.007</td>
 </tr>
 <tr class="even">
-<th id="T_269a5_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
-<td id="T_269a5_row1_col0" class="data row1 col0">0.072 ± 0.012</td>
-<td id="T_269a5_row1_col1" class="data row1 col1">0.424 ± 0.022</td>
-<td id="T_269a5_row1_col2" class="data row1 col2">1.0 ± 0.0</td>
-<td id="T_269a5_row1_col3" class="data row1 col3">0.906 ± 0.013</td>
+<th id="T_ac8c4_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
+<td id="T_ac8c4_row1_col0" class="data row1 col0">0.072 ± 0.012</td>
+<td id="T_ac8c4_row1_col1" class="data row1 col1">0.424 ± 0.022</td>
+<td id="T_ac8c4_row1_col2" class="data row1 col2">1.0 ± 0.0</td>
+<td id="T_ac8c4_row1_col3" class="data row1 col3">0.906 ± 0.013</td>
 </tr>
 <tr class="odd">
-<th id="T_269a5_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
-<td id="T_269a5_row2_col0" class="data row2 col0">0.14 ± 0.016</td>
-<td id="T_269a5_row2_col1" class="data row2 col1">0.042 ± 0.009</td>
-<td id="T_269a5_row2_col2" class="data row2 col2">1.0 ± 0.0</td>
-<td id="T_269a5_row2_col3" class="data row2 col3">0.86 ± 0.016</td>
+<th id="T_ac8c4_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
+<td id="T_ac8c4_row2_col0" class="data row2 col0">0.14 ± 0.016</td>
+<td id="T_ac8c4_row2_col1" class="data row2 col1">0.042 ± 0.009</td>
+<td id="T_ac8c4_row2_col2" class="data row2 col2">1.0 ± 0.0</td>
+<td id="T_ac8c4_row2_col3" class="data row2 col3">0.86 ± 0.016</td>
 </tr>
 </tbody>
 </table>
@@ -2129,22 +2128,22 @@ Table&nbsp;2: Variable selection: Mean ± Monte Carlo SE
 </div>
 <div class="cell-output cell-output-display">
 <style type="text/css">
-#T_5939f_row0_col0, #T_5939f_row1_col0, #T_5939f_row2_col0 {
+#T_4fd17_row0_col0, #T_4fd17_row1_col0, #T_4fd17_row2_col0 {
   font-size: 0.85em;
 }
 </style>
 
-<div id="T_5939f" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
+<div id="T_4fd17" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
 <figure class="quarto-float quarto-float-tbl figure">
-<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_5939f-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_4fd17-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Table&nbsp;3: Category fusion: Mean ± Monte Carlo SE
 </figcaption>
-<div aria-describedby="T_5939f-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<table id="T_5939f" class="caption-top table table-sm table-striped small">
+<div aria-describedby="T_4fd17-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table id="T_4fd17" class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header">
 <th class="blank level0" data-quarto-table-cell-role="th">&nbsp;</th>
-<th id="T_5939f_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">ARI (X2)</th>
+<th id="T_4fd17_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">ARI (X2)</th>
 </tr>
 <tr class="even">
 <th class="index_name level0" data-quarto-table-cell-role="th">Method</th>
@@ -2153,16 +2152,16 @@ Table&nbsp;3: Category fusion: Mean ± Monte Carlo SE
 </thead>
 <tbody>
 <tr class="odd">
-<th id="T_5939f_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
-<td id="T_5939f_row0_col0" class="data row0 col0">-0.004 ± 0.003</td>
+<th id="T_4fd17_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
+<td id="T_4fd17_row0_col0" class="data row0 col0">-0.004 ± 0.003</td>
 </tr>
 <tr class="even">
-<th id="T_5939f_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
-<td id="T_5939f_row1_col0" class="data row1 col0">0.248 ± 0.009</td>
+<th id="T_4fd17_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
+<td id="T_4fd17_row1_col0" class="data row1 col0">0.248 ± 0.009</td>
 </tr>
 <tr class="odd">
-<th id="T_5939f_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
-<td id="T_5939f_row2_col0" class="data row2 col0">0.788 ± 0.008</td>
+<th id="T_4fd17_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
+<td id="T_4fd17_row2_col0" class="data row2 col0">0.788 ± 0.008</td>
 </tr>
 </tbody>
 </table>
@@ -2172,22 +2171,22 @@ Table&nbsp;3: Category fusion: Mean ± Monte Carlo SE
 </div>
 <div class="cell-output cell-output-display">
 <style type="text/css">
-#T_26b9a_row0_col0, #T_26b9a_row1_col0, #T_26b9a_row2_col0 {
+#T_bd933_row0_col0, #T_bd933_row1_col0, #T_bd933_row2_col0 {
   font-size: 0.85em;
 }
 </style>
 
-<div id="T_26b9a" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
+<div id="T_bd933" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
 <figure class="quarto-float quarto-float-tbl figure">
-<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_26b9a-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_bd933-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Table&nbsp;4: Model complexity: Mean ± Monte Carlo SE
 </figcaption>
-<div aria-describedby="T_26b9a-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<table id="T_26b9a" class="caption-top table table-sm table-striped small">
+<div aria-describedby="T_bd933-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table id="T_bd933" class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header">
 <th class="blank level0" data-quarto-table-cell-role="th">&nbsp;</th>
-<th id="T_26b9a_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Dimension</th>
+<th id="T_bd933_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Dimension</th>
 </tr>
 <tr class="even">
 <th class="index_name level0" data-quarto-table-cell-role="th">Method</th>
@@ -2196,16 +2195,16 @@ Table&nbsp;4: Model complexity: Mean ± Monte Carlo SE
 </thead>
 <tbody>
 <tr class="odd">
-<th id="T_26b9a_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
-<td id="T_26b9a_row0_col0" class="data row0 col0">19.018 ± 0.261</td>
+<th id="T_bd933_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
+<td id="T_bd933_row0_col0" class="data row0 col0">19.018 ± 0.261</td>
 </tr>
 <tr class="even">
-<th id="T_26b9a_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
-<td id="T_26b9a_row1_col0" class="data row1 col0">13.108 ± 0.197</td>
+<th id="T_bd933_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
+<td id="T_bd933_row1_col0" class="data row1 col0">13.108 ± 0.197</td>
 </tr>
 <tr class="odd">
-<th id="T_26b9a_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
-<td id="T_26b9a_row2_col0" class="data row2 col0">6.88 ± 0.157</td>
+<th id="T_bd933_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
+<td id="T_bd933_row2_col0" class="data row2 col0">6.88 ± 0.157</td>
 </tr>
 </tbody>
 </table>
@@ -2226,7 +2225,7 @@ D^{(b)} = T_{m_1}^{(b)} - T_{m_2}^{(b)}
 \overline D = \frac{1}{B} \sum_{b} D^{(b)}, \quad \mathrm{MCSE}(\overline D) = \frac{s_D}{\sqrt{B}}
 \]</span></p>
 <p>An approximate 95% Monte Carlo confidence interval is <span class="math inline">\(\overline D\pm 1.96\frac{s_D}{\sqrt{B}}\)</span>.</p>
-<div id="499026c0" class="cell" data-execution_count="46">
+<div id="b2136c9b" class="cell" data-execution_count="46">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb49"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb49-1"><a href="#cb49-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> paired_comparison(results, metric, method_a, method_b):</span>
@@ -2244,7 +2243,7 @@ D^{(b)} = T_{m_1}^{(b)} - T_{m_2}^{(b)}
 <span id="cb49-13"><a href="#cb49-13" aria-hidden="true" tabindex="-1"></a>    })</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="37bf72aa" class="cell" data-execution_count="47">
+<div id="3b5d03de" class="cell" data-execution_count="47">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb50"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb50-1"><a href="#cb50-1" aria-hidden="true" tabindex="-1"></a>comparison_methods <span class="op">=</span> method_order(results)</span>
 <span id="cb50-2"><a href="#cb50-2" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> <span class="bu">len</span>(comparison_methods) <span class="op">&gt;=</span> <span class="dv">2</span>:</span>
 <span id="cb50-3"><a href="#cb50-3" aria-hidden="true" tabindex="-1"></a>    display(paired_comparison(results,</span>
@@ -2264,7 +2263,7 @@ dtype: float64</code></pre>
 <section id="predictive-performance-1" class="level3" data-number="6.3">
 <h3 data-number="6.3" class="anchored" data-anchor-id="predictive-performance-1"><span class="header-section-number">6.3</span> Predictive performance</h3>
 <p>Test MSE is reported in the summary table. Because it includes irreducible noise of unit variance, the figure below shows ISE, which isolates the error in estimating the conditional expectation.</p>
-<div id="7a67808e" class="cell" data-execution_count="48">
+<div id="cce93106" class="cell" data-execution_count="48">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb52"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb52-1"><a href="#cb52-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> plot_metric_boxplot(results, metric, xlabel, title, reference<span class="op">=</span><span class="va">None</span>):</span>
@@ -2283,7 +2282,7 @@ dtype: float64</code></pre>
 <span id="cb52-14"><a href="#cb52-14" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="de829db6" class="cell" data-execution_count="49">
+<div id="dece5fff" class="cell" data-execution_count="49">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb53"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb53-1"><a href="#cb53-1" aria-hidden="true" tabindex="-1"></a>plot_metric_boxplot(</span>
 <span id="cb53-2"><a href="#cb53-2" aria-hidden="true" tabindex="-1"></a>    results,</span>
 <span id="cb53-3"><a href="#cb53-3" aria-hidden="true" tabindex="-1"></a>    metric<span class="op">=</span><span class="st">"ISE"</span>,</span>
@@ -2303,7 +2302,7 @@ dtype: float64</code></pre>
 <section id="variable-selection-performance-1" class="level3" data-number="6.4">
 <h3 data-number="6.4" class="anchored" data-anchor-id="variable-selection-performance-1"><span class="header-section-number">6.4</span> Variable-selection performance</h3>
 <p>To investigate whether the procedures identify the relevant categorical predictors, we examine the frequency with which each predictor is retained across simulation replications.</p>
-<div id="1dcb24f8" class="cell" data-execution_count="50">
+<div id="5faea303" class="cell" data-execution_count="50">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb54"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb54-1"><a href="#cb54-1" aria-hidden="true" tabindex="-1"></a>selection <span class="op">=</span> results.groupby(<span class="st">"Method"</span>, sort<span class="op">=</span><span class="va">False</span>)[[<span class="ss">f"Select_</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> name <span class="kw">in</span> LEVELS]].mean()</span>
 <span id="cb54-2"><a href="#cb54-2" aria-hidden="true" tabindex="-1"></a>selection.columns <span class="op">=</span> [<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ch">\n</span><span class="ss">Ideal: </span><span class="sc">{</span><span class="bu">int</span>(name <span class="kw">in</span> TRUE_ACTIVE)<span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> name <span class="kw">in</span> LEVELS]</span>
 <span id="cb54-3"><a href="#cb54-3" aria-hidden="true" tabindex="-1"></a>plot_method_heatmap(selection, <span class="st">"Predictor-Specific Variable Selection"</span>, <span class="st">"Selection frequency"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2319,7 +2318,7 @@ dtype: float64</code></pre>
 <section id="category-fusion-performance-1" class="level3" data-number="6.5">
 <h3 data-number="6.5" class="anchored" data-anchor-id="category-fusion-performance-1"><span class="header-section-number">6.5</span> Category-fusion performance</h3>
 <p>The adjusted Rand index provides an overall assessment of the agreement between the estimated and the true category partitions.</p>
-<div id="847dc260" class="cell" data-execution_count="51">
+<div id="f2de920d" class="cell" data-execution_count="51">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb55"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb55-1"><a href="#cb55-1" aria-hidden="true" tabindex="-1"></a>plot_metric_boxplot(</span>
 <span id="cb55-2"><a href="#cb55-2" aria-hidden="true" tabindex="-1"></a>    results,</span>
 <span id="cb55-3"><a href="#cb55-3" aria-hidden="true" tabindex="-1"></a>    metric<span class="op">=</span><span class="st">"ARI_X2"</span>,</span>
@@ -2342,7 +2341,7 @@ dtype: float64</code></pre>
 \hat P_{m, rs} = \frac{1}{B}\sum_{b=1}^B \mathbf I_{(r\hat \sim_m^{(b)}s)}.
 \]</span></p>
 <p>The resulting matrix is symmetric, with diagonal entries equal to one.</p>
-<div id="33d83bc4" class="cell" data-execution_count="52">
+<div id="c8bc0727" class="cell" data-execution_count="52">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb56"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb56-1"><a href="#cb56-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> cofusion_matrix(partitions):</span>
@@ -2374,7 +2373,7 @@ dtype: float64</code></pre>
 <span id="cb56-27"><a href="#cb56-27" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="09459868" class="cell" data-execution_count="53">
+<div id="b9b00b4e" class="cell" data-execution_count="53">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb57"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb57-1"><a href="#cb57-1" aria-hidden="true" tabindex="-1"></a>plot_cofusion_heatmaps(results, variable<span class="op">=</span><span class="st">"X2"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
@@ -2388,7 +2387,7 @@ dtype: float64</code></pre>
 <section id="relationship-between-prediction-and-structural-recovery" class="level3" data-number="6.7">
 <h3 data-number="6.7" class="anchored" data-anchor-id="relationship-between-prediction-and-structural-recovery"><span class="header-section-number">6.7</span> Relationship between prediction and structural recovery</h3>
 <p>Aligned panels place ISE and ARI on the same method rows. Lower ISE and higher ARI are preferable. Bars show mean ± 1.96 MCSE; the dashed lines mark the population benchmarks of ISE 0 and ARI 1.</p>
-<div id="dfe5025c" class="cell" data-execution_count="54">
+<div id="a31947ac" class="cell" data-execution_count="54">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb58"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb58-1"><a href="#cb58-1" aria-hidden="true" tabindex="-1"></a>plot_metric_intervals(</span>
 <span id="cb58-2"><a href="#cb58-2" aria-hidden="true" tabindex="-1"></a>    results,</span>
 <span id="cb58-3"><a href="#cb58-3" aria-hidden="true" tabindex="-1"></a>    {<span class="st">"ISE"</span>: <span class="st">"Integrated squared error"</span>, <span class="st">"ARI_X2"</span>: <span class="st">"Adjusted Rand index"</span>},</span>
@@ -2421,7 +2420,7 @@ Y = f_1(X_4)\,\mathbf I_{(X_1 \in \{1, 2\})} + f_2(X_4)\,\mathbf I_{(X_1 = 3)} +
 \mathcal P_3^* = \{\{1, \ldots, 20\}\},
 \]</span></p>
 <p>so <span class="math inline">\(X_2\)</span>, the relevant predictor of Simulation 1, is now irrelevant. Each dataset has <span class="math inline">\(N = 400\)</span> observations.</p>
-<div id="e29ff08d" class="cell" data-execution_count="55">
+<div id="c89d924b" class="cell" data-execution_count="55">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb59"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb59-1"><a href="#cb59-1" aria-hidden="true" tabindex="-1"></a><span class="im">from</span> scipy.interpolate <span class="im">import</span> BSpline</span>
@@ -2455,7 +2454,7 @@ Y = f_1(X_4)\,\mathbf I_{(X_1 \in \{1, 2\})} + f_2(X_4)\,\mathbf I_{(X_1 = 3)} +
 <span id="cb59-29"><a href="#cb59-29" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> data</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="00442f98" class="cell" data-execution_count="56">
+<div id="fdeda1cf" class="cell" data-execution_count="56">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb60"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb60-1"><a href="#cb60-1" aria-hidden="true" tabindex="-1"></a>datasets2 <span class="op">=</span> generate_datasets(n_datasets<span class="op">=</span>B, n<span class="op">=</span>N2, seed<span class="op">=</span>SEED <span class="op">+</span> <span class="dv">2</span>, generator<span class="op">=</span>generate_dataset2)</span>
 <span id="cb60-2"><a href="#cb60-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Number of datasets:"</span>, <span class="bu">len</span>(datasets2))</span>
 <span id="cb60-3"><a href="#cb60-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Dimensions:"</span>, datasets2[<span class="dv">0</span>].shape)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
@@ -2464,7 +2463,7 @@ Y = f_1(X_4)\,\mathbf I_{(X_1 \in \{1, 2\})} + f_2(X_4)\,\mathbf I_{(X_1 = 3)} +
 Dimensions: (400, 5)</code></pre>
 </div>
 </div>
-<div id="a55274f5" class="cell" data-execution_count="57">
+<div id="b2f5d6f5" class="cell" data-execution_count="57">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb62"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb62-1"><a href="#cb62-1" aria-hidden="true" tabindex="-1"></a>data2 <span class="op">=</span> datasets2[<span class="dv">0</span>]</span>
 <span id="cb62-2"><a href="#cb62-2" aria-hidden="true" tabindex="-1"></a>grid <span class="op">=</span> np.linspace(<span class="dv">0</span>, <span class="dv">1</span>, <span class="dv">200</span>)</span>
 <span id="cb62-3"><a href="#cb62-3" aria-hidden="true" tabindex="-1"></a>fig, ax <span class="op">=</span> plt.subplots(figsize<span class="op">=</span>(<span class="dv">10</span>, <span class="fl">4.5</span>))</span>
@@ -2496,7 +2495,7 @@ Dimensions: (400, 5)</code></pre>
 \mu_i = \beta_0 + g_0(X_{i4}) + \sum_{j=1}^3 \sum_{r=2}^{K_j} \mathbf I_{(X_{ij} = r)}\, \big(\beta_{jr} + \boldsymbol\gamma_{jr}^\top \mathbf b(X_{i4})\big).
 \]</span></p>
 <p>Each non-reference category therefore has a block <span class="math inline">\(\boldsymbol\theta_{jr} = (\beta_{jr}, \boldsymbol\gamma_{jr}^\top)^\top\)</span> of five coefficients, and the reference curve <span class="math inline">\(g_0\)</span> is unpenalized like the intercept. This is the effect-modifier setting of <span class="citation" data-cites="oelkerRegularizationModelSelection2014">Oelker et al. (<a href="../references.html#ref-oelkerRegularizationModelSelection2014" role="doc-biblioref">2014</a>)</span>. The Simulation 1 penalties are applied to the blocks coordinate by coordinate, for example <span class="math inline">\(J_F(\boldsymbol\theta) = \|W(D \otimes I_5)\boldsymbol\theta\|_1\)</span>. Two categories are fused when their blocks are equal (the same curve), and a predictor is inactive when all of its blocks are zero. A single interior knot reproduces more than 99% of the variance of <span class="math inline">\(f_1\)</span> and <span class="math inline">\(f_2\)</span> while keeping the model at <span class="math inline">\(1 + 4 + 30 \times 5 = 155\)</span> parameters. Richer bases made the blocks of the sparsely observed categories of <span class="math inline">\(X_3\)</span> nearly unidentifiable.</p>
-<div id="31d920b0" class="cell" data-execution_count="58">
+<div id="3a9c893b" class="cell" data-execution_count="58">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb63"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb63-1"><a href="#cb63-1" aria-hidden="true" tabindex="-1"></a>KNOTS <span class="op">=</span> np.array([<span class="fl">0.5</span>])</span>
@@ -2520,7 +2519,7 @@ Dimensions: (400, 5)</code></pre>
 <span id="cb63-19"><a href="#cb63-19" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> np.column_stack([S] <span class="op">+</span> blocks), data[<span class="st">"Y"</span>].to_numpy(dtype<span class="op">=</span><span class="bu">float</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="9a1527b9" class="cell" data-execution_count="59">
+<div id="77ad4aba" class="cell" data-execution_count="59">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb64"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb64-1"><a href="#cb64-1" aria-hidden="true" tabindex="-1"></a>X2_design, y2 <span class="op">=</span> make_design2(datasets2[<span class="dv">0</span>])</span>
 <span id="cb64-2"><a href="#cb64-2" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Design matrix:"</span>, X2_design.shape)</span>
 <span id="cb64-3"><a href="#cb64-3" aria-hidden="true" tabindex="-1"></a><span class="bu">print</span>(<span class="st">"Response:"</span>, y2.shape)</span>
@@ -2567,7 +2566,7 @@ Z_{jr} = \begin{pmatrix}
 \mathbf x_i^\top = \Big(\, \mathbf b(X_{i4})^\top \;\Big|\; \mathbf 0_5^\top,\ \big(1, \mathbf b(X_{i4})^\top\big) \;\Big|\; \mathbf 0_{45}^\top \;\Big|\; \mathbf 0_{25}^\top,\ \big(1, \mathbf b(X_{i4})^\top\big),\ \mathbf 0_{65}^\top \,\Big),
 \]</span></p>
 <p>so only the blocks of the observed non-reference categories are nonzero, and the reference category <span class="math inline">\(X_2 = 1\)</span> contributes nothing. Under <a href="#eq-week23-sim2-model" class="quarto-xref">Equation&nbsp;<span>7</span></a>, <span class="math inline">\(\boldsymbol\gamma_0\)</span> approximates <span class="math inline">\(f_1\)</span>, <span class="math inline">\(\boldsymbol\theta_{13}\)</span> represents <span class="math inline">\(f_2 - f_1\)</span>, and every other block is zero.</p>
-<div id="83fd7952" class="cell" data-execution_count="60">
+<div id="757186d9" class="cell" data-execution_count="60">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb66"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb66-1"><a href="#cb66-1" aria-hidden="true" tabindex="-1"></a>edges <span class="op">=</span> [Q] <span class="op">+</span> [Q <span class="op">+</span> (idx[<span class="op">-</span><span class="dv">1</span>] <span class="op">+</span> <span class="dv">1</span>) <span class="op">*</span> BLOCK <span class="cf">for</span> idx <span class="kw">in</span> GROUPS.values()]</span>
 <span id="cb66-2"><a href="#cb66-2" aria-hidden="true" tabindex="-1"></a>centers <span class="op">=</span> np.diff([<span class="dv">0</span>] <span class="op">+</span> edges) <span class="op">/</span> <span class="dv">2</span> <span class="op">+</span> np.r_[<span class="dv">0</span>, edges[:<span class="op">-</span><span class="dv">1</span>]]</span>
 <span id="cb66-3"><a href="#cb66-3" aria-hidden="true" tabindex="-1"></a></span>
@@ -2589,7 +2588,7 @@ Z_{jr} = \begin{pmatrix}
 </div>
 </div>
 </div>
-<div id="6c52f349" class="cell" data-execution_count="61">
+<div id="2bb57ea3" class="cell" data-execution_count="61">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb67"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a>D2 <span class="op">=</span> np.kron(D, np.eye(BLOCK))</span>
@@ -2619,7 +2618,7 @@ Z_{jr} = \begin{pmatrix}
 </details>
 </div>
 <p>The evaluation measures are also those of Simulation 1, with two adjustments. ISE now also integrates over <span class="math inline">\(X_4\)</span> (with a 100-point midpoint rule). Fusion is again summarized by ARI, now for <span class="math inline">\(X_1\)</span>, together with its co-fusion matrix. With three categories ARI takes only the values <span class="math inline">\(1\)</span>, <span class="math inline">\(0\)</span> and <span class="math inline">\(-0.5\)</span>, and it equals <span class="math inline">\(0\)</span> both when <span class="math inline">\(X_1\)</span> is missed entirely and when no categories are fused; the co-fusion matrix separates these two cases.</p>
-<div id="978d545c" class="cell" data-execution_count="62">
+<div id="2cee91b8" class="cell" data-execution_count="62">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb68"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb68-1"><a href="#cb68-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> merge_pairs(K, pairs):</span>
@@ -2641,7 +2640,7 @@ Z_{jr} = \begin{pmatrix}
 <span id="cb68-17"><a href="#cb68-17" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> partitions</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="927a52b8" class="cell" data-execution_count="63">
+<div id="f0aace4f" class="cell" data-execution_count="63">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb69"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb69-1"><a href="#cb69-1" aria-hidden="true" tabindex="-1"></a>X4_GRID <span class="op">=</span> (np.arange(<span class="dv">100</span>) <span class="op">+</span> <span class="fl">0.5</span>) <span class="op">/</span> <span class="dv">100</span></span>
@@ -2685,7 +2684,7 @@ Z_{jr} = \begin{pmatrix}
 <section id="visualization-of-regularization-paths-1" class="level3" data-number="7.3">
 <h3 data-number="7.3" class="anchored" data-anchor-id="visualization-of-regularization-paths-1"><span class="header-section-number">7.3</span> Visualization of regularization paths</h3>
 <p>As in Simulation 1, we examine how the estimates evolve along the regularization path for a single dataset before running the full experiment. Each category now has a deviation curve <span class="math inline">\(h_{jr}\)</span> rather than a single effect, so the top row summarizes its size by the root-mean-square deviation from the reference curve, <span class="math inline">\(\|h_{jr}\| = \big(\int_0^1 h_{jr}(x)^2\,dx\big)^{1/2}\)</span>. A line at zero means the category is fused with the reference category. Two categories with equal deviation sizes need not share a curve, so the bottom row shows the number of estimated groups for each predictor directly, with the true number dashed.</p>
-<div id="70e67e6b" class="cell" data-execution_count="64">
+<div id="27833aaa" class="cell" data-execution_count="64">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb70"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb70-1"><a href="#cb70-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> plot_regularization_path2(data, method):</span>
@@ -2716,7 +2715,7 @@ Z_{jr} = \begin{pmatrix}
 <span id="cb70-26"><a href="#cb70-26" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="688019af" class="cell" data-execution_count="65">
+<div id="d7c1a6af" class="cell" data-execution_count="65">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb71"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb71-1"><a href="#cb71-1" aria-hidden="true" tabindex="-1"></a>plot_regularization_path2(datasets2[<span class="dv">0</span>], <span class="st">"Lasso"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
@@ -2726,7 +2725,7 @@ Z_{jr} = \begin{pmatrix}
 </div>
 </div>
 </div>
-<div id="73759b37" class="cell" data-execution_count="66">
+<div id="80c0dfc7" class="cell" data-execution_count="66">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb72"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb72-1"><a href="#cb72-1" aria-hidden="true" tabindex="-1"></a>plot_regularization_path2(datasets2[<span class="dv">0</span>], <span class="st">"Fusion"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
@@ -2736,7 +2735,7 @@ Z_{jr} = \begin{pmatrix}
 </div>
 </div>
 </div>
-<div id="dd6d399c" class="cell" data-execution_count="67">
+<div id="3406336c" class="cell" data-execution_count="67">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb73"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb73-1"><a href="#cb73-1" aria-hidden="true" tabindex="-1"></a>plot_regularization_path2(datasets2[<span class="dv">0</span>], <span class="st">"Adaptive Ordinal Fusion"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
@@ -2750,7 +2749,7 @@ Z_{jr} = \begin{pmatrix}
 <section id="experiment" class="level3" data-number="7.4">
 <h3 data-number="7.4" class="anchored" data-anchor-id="experiment"><span class="header-section-number">7.4</span> Experiment</h3>
 <p>As in Simulation 1, each replication has its own test sample and cross-validation folds, shared by the three methods, and the experiment again requires 279,000 convex optimization solves.</p>
-<div id="2f8008ed" class="cell" data-execution_count="68">
+<div id="65480f69" class="cell" data-execution_count="68">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb74"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb74-1"><a href="#cb74-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> run_replication2(data, replication, methods, seed):</span>
@@ -2777,18 +2776,18 @@ Z_{jr} = \begin{pmatrix}
 <span id="cb74-22"><a href="#cb74-22" aria-hidden="true" tabindex="-1"></a>    <span class="cf">return</span> pd.DataFrame([record <span class="cf">for</span> replication <span class="kw">in</span> records <span class="cf">for</span> record <span class="kw">in</span> replication])</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="845ea65b" class="cell" data-execution_count="69">
+<div id="a582dac2" class="cell" data-execution_count="69">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb75"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb75-1"><a href="#cb75-1" aria-hidden="true" tabindex="-1"></a><span class="cf">if</span> REFRESH_WEEK23_SIMULATIONS <span class="kw">or</span> <span class="kw">not</span> Path(<span class="st">"categorical_simulation2_results.pkl"</span>).is_file():</span>
 <span id="cb75-2"><a href="#cb75-2" aria-hidden="true" tabindex="-1"></a>    results2 <span class="op">=</span> run_simulation2(datasets2, METHODS, seed<span class="op">=</span>SEED <span class="op">+</span> <span class="dv">3</span>)</span>
 <span id="cb75-3"><a href="#cb75-3" aria-hidden="true" tabindex="-1"></a>    results2.to_pickle(<span class="st">"categorical_simulation2_results.pkl"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
-<div id="c687e67a" class="cell" data-execution_count="70">
+<div id="55c86ad3" class="cell" data-execution_count="70">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb76"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb76-1"><a href="#cb76-1" aria-hidden="true" tabindex="-1"></a>results2 <span class="op">=</span> pd.read_pickle(<span class="st">"categorical_simulation2_results.pkl"</span>)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </div>
 </section>
 <section id="results" class="level3" data-number="7.5">
 <h3 data-number="7.5" class="anchored" data-anchor-id="results"><span class="header-section-number">7.5</span> Results</h3>
-<div id="f66a2cd5" class="cell" data-execution_count="71">
+<div id="d6f0795f" class="cell" data-execution_count="71">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb77"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb77-1"><a href="#cb77-1" aria-hidden="true" tabindex="-1"></a>SUMMARY_SECTIONS2 <span class="op">=</span> {</span>
 <span id="cb77-2"><a href="#cb77-2" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Prediction"</span>: {<span class="st">"Test_MSE"</span>: <span class="st">"Test MSE"</span>, <span class="st">"ISE"</span>: <span class="st">"ISE"</span>},</span>
 <span id="cb77-3"><a href="#cb77-3" aria-hidden="true" tabindex="-1"></a>    <span class="st">"Variable selection"</span>: {</span>
@@ -2800,23 +2799,23 @@ Z_{jr} = \begin{pmatrix}
 <span id="cb77-9"><a href="#cb77-9" aria-hidden="true" tabindex="-1"></a>show_summary(results2, SUMMARY_SECTIONS2)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <style type="text/css">
-#T_d3ecd_row0_col0, #T_d3ecd_row0_col1, #T_d3ecd_row1_col0, #T_d3ecd_row1_col1, #T_d3ecd_row2_col0, #T_d3ecd_row2_col1 {
+#T_0a262_row0_col0, #T_0a262_row0_col1, #T_0a262_row1_col0, #T_0a262_row1_col1, #T_0a262_row2_col0, #T_0a262_row2_col1 {
   font-size: 0.85em;
 }
 </style>
 
-<div id="T_d3ecd" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
+<div id="T_0a262" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
 <figure class="quarto-float quarto-float-tbl figure">
-<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_d3ecd-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_0a262-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Table&nbsp;5: Prediction: Mean ± Monte Carlo SE
 </figcaption>
-<div aria-describedby="T_d3ecd-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<table id="T_d3ecd" class="caption-top table table-sm table-striped small">
+<div aria-describedby="T_0a262-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table id="T_0a262" class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header">
 <th class="blank level0" data-quarto-table-cell-role="th">&nbsp;</th>
-<th id="T_d3ecd_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Test MSE</th>
-<th id="T_d3ecd_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">ISE</th>
+<th id="T_0a262_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Test MSE</th>
+<th id="T_0a262_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">ISE</th>
 </tr>
 <tr class="even">
 <th class="index_name level0" data-quarto-table-cell-role="th">Method</th>
@@ -2826,19 +2825,19 @@ Table&nbsp;5: Prediction: Mean ± Monte Carlo SE
 </thead>
 <tbody>
 <tr class="odd">
-<th id="T_d3ecd_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
-<td id="T_d3ecd_row0_col0" class="data row0 col0">1.103 ± 0.003</td>
-<td id="T_d3ecd_row0_col1" class="data row0 col1">0.101 ± 0.002</td>
+<th id="T_0a262_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
+<td id="T_0a262_row0_col0" class="data row0 col0">1.103 ± 0.003</td>
+<td id="T_0a262_row0_col1" class="data row0 col1">0.101 ± 0.002</td>
 </tr>
 <tr class="even">
-<th id="T_d3ecd_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
-<td id="T_d3ecd_row1_col0" class="data row1 col0">1.143 ± 0.003</td>
-<td id="T_d3ecd_row1_col1" class="data row1 col1">0.142 ± 0.002</td>
+<th id="T_0a262_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
+<td id="T_0a262_row1_col0" class="data row1 col0">1.143 ± 0.003</td>
+<td id="T_0a262_row1_col1" class="data row1 col1">0.142 ± 0.002</td>
 </tr>
 <tr class="odd">
-<th id="T_d3ecd_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
-<td id="T_d3ecd_row2_col0" class="data row2 col0">1.164 ± 0.003</td>
-<td id="T_d3ecd_row2_col1" class="data row2 col1">0.162 ± 0.003</td>
+<th id="T_0a262_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
+<td id="T_0a262_row2_col0" class="data row2 col0">1.164 ± 0.003</td>
+<td id="T_0a262_row2_col1" class="data row2 col1">0.162 ± 0.003</td>
 </tr>
 </tbody>
 </table>
@@ -2848,25 +2847,25 @@ Table&nbsp;5: Prediction: Mean ± Monte Carlo SE
 </div>
 <div class="cell-output cell-output-display">
 <style type="text/css">
-#T_dbdce_row0_col0, #T_dbdce_row0_col1, #T_dbdce_row0_col2, #T_dbdce_row0_col3, #T_dbdce_row1_col0, #T_dbdce_row1_col1, #T_dbdce_row1_col2, #T_dbdce_row1_col3, #T_dbdce_row2_col0, #T_dbdce_row2_col1, #T_dbdce_row2_col2, #T_dbdce_row2_col3 {
+#T_0ee5f_row0_col0, #T_0ee5f_row0_col1, #T_0ee5f_row0_col2, #T_0ee5f_row0_col3, #T_0ee5f_row1_col0, #T_0ee5f_row1_col1, #T_0ee5f_row1_col2, #T_0ee5f_row1_col3, #T_0ee5f_row2_col0, #T_0ee5f_row2_col1, #T_0ee5f_row2_col2, #T_0ee5f_row2_col3 {
   font-size: 0.85em;
 }
 </style>
 
-<div id="T_dbdce" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
+<div id="T_0ee5f" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
 <figure class="quarto-float quarto-float-tbl figure">
-<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_dbdce-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_0ee5f-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Table&nbsp;6: Variable selection: Mean ± Monte Carlo SE
 </figcaption>
-<div aria-describedby="T_dbdce-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<table id="T_dbdce" class="caption-top table table-sm table-striped small">
+<div aria-describedby="T_0ee5f-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table id="T_0ee5f" class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header">
 <th class="blank level0" data-quarto-table-cell-role="th">&nbsp;</th>
-<th id="T_dbdce_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Exact selection</th>
-<th id="T_dbdce_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">Select X1</th>
-<th id="T_dbdce_level0_col2" class="col_heading level0 col2" data-quarto-table-cell-role="th">Select X2</th>
-<th id="T_dbdce_level0_col3" class="col_heading level0 col3" data-quarto-table-cell-role="th">Select X3</th>
+<th id="T_0ee5f_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Exact selection</th>
+<th id="T_0ee5f_level0_col1" class="col_heading level0 col1" data-quarto-table-cell-role="th">Select X1</th>
+<th id="T_0ee5f_level0_col2" class="col_heading level0 col2" data-quarto-table-cell-role="th">Select X2</th>
+<th id="T_0ee5f_level0_col3" class="col_heading level0 col3" data-quarto-table-cell-role="th">Select X3</th>
 </tr>
 <tr class="even">
 <th class="index_name level0" data-quarto-table-cell-role="th">Method</th>
@@ -2878,25 +2877,25 @@ Table&nbsp;6: Variable selection: Mean ± Monte Carlo SE
 </thead>
 <tbody>
 <tr class="odd">
-<th id="T_dbdce_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
-<td id="T_dbdce_row0_col0" class="data row0 col0">0.014 ± 0.005</td>
-<td id="T_dbdce_row0_col1" class="data row0 col1">0.962 ± 0.009</td>
-<td id="T_dbdce_row0_col2" class="data row0 col2">0.924 ± 0.012</td>
-<td id="T_dbdce_row0_col3" class="data row0 col3">0.922 ± 0.012</td>
+<th id="T_0ee5f_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
+<td id="T_0ee5f_row0_col0" class="data row0 col0">0.014 ± 0.005</td>
+<td id="T_0ee5f_row0_col1" class="data row0 col1">0.962 ± 0.009</td>
+<td id="T_0ee5f_row0_col2" class="data row0 col2">0.924 ± 0.012</td>
+<td id="T_0ee5f_row0_col3" class="data row0 col3">0.922 ± 0.012</td>
 </tr>
 <tr class="even">
-<th id="T_dbdce_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
-<td id="T_dbdce_row1_col0" class="data row1 col0">0.002 ± 0.002</td>
-<td id="T_dbdce_row1_col1" class="data row1 col1">0.89 ± 0.014</td>
-<td id="T_dbdce_row1_col2" class="data row1 col2">0.89 ± 0.014</td>
-<td id="T_dbdce_row1_col3" class="data row1 col3">0.894 ± 0.014</td>
+<th id="T_0ee5f_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
+<td id="T_0ee5f_row1_col0" class="data row1 col0">0.002 ± 0.002</td>
+<td id="T_0ee5f_row1_col1" class="data row1 col1">0.89 ± 0.014</td>
+<td id="T_0ee5f_row1_col2" class="data row1 col2">0.89 ± 0.014</td>
+<td id="T_0ee5f_row1_col3" class="data row1 col3">0.894 ± 0.014</td>
 </tr>
 <tr class="odd">
-<th id="T_dbdce_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
-<td id="T_dbdce_row2_col0" class="data row2 col0">0.0 ± 0.0</td>
-<td id="T_dbdce_row2_col1" class="data row2 col1">0.76 ± 0.019</td>
-<td id="T_dbdce_row2_col2" class="data row2 col2">0.772 ± 0.019</td>
-<td id="T_dbdce_row2_col3" class="data row2 col3">0.886 ± 0.014</td>
+<th id="T_0ee5f_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
+<td id="T_0ee5f_row2_col0" class="data row2 col0">0.0 ± 0.0</td>
+<td id="T_0ee5f_row2_col1" class="data row2 col1">0.76 ± 0.019</td>
+<td id="T_0ee5f_row2_col2" class="data row2 col2">0.772 ± 0.019</td>
+<td id="T_0ee5f_row2_col3" class="data row2 col3">0.886 ± 0.014</td>
 </tr>
 </tbody>
 </table>
@@ -2906,22 +2905,22 @@ Table&nbsp;6: Variable selection: Mean ± Monte Carlo SE
 </div>
 <div class="cell-output cell-output-display">
 <style type="text/css">
-#T_138ef_row0_col0, #T_138ef_row1_col0, #T_138ef_row2_col0 {
+#T_55500_row0_col0, #T_55500_row1_col0, #T_55500_row2_col0 {
   font-size: 0.85em;
 }
 </style>
 
-<div id="T_138ef" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
+<div id="T_55500" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
 <figure class="quarto-float quarto-float-tbl figure">
-<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_138ef-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_55500-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Table&nbsp;7: Category fusion: Mean ± Monte Carlo SE
 </figcaption>
-<div aria-describedby="T_138ef-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<table id="T_138ef" class="caption-top table table-sm table-striped small">
+<div aria-describedby="T_55500-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table id="T_55500" class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header">
 <th class="blank level0" data-quarto-table-cell-role="th">&nbsp;</th>
-<th id="T_138ef_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">ARI (X1)</th>
+<th id="T_55500_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">ARI (X1)</th>
 </tr>
 <tr class="even">
 <th class="index_name level0" data-quarto-table-cell-role="th">Method</th>
@@ -2930,16 +2929,16 @@ Table&nbsp;7: Category fusion: Mean ± Monte Carlo SE
 </thead>
 <tbody>
 <tr class="odd">
-<th id="T_138ef_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
-<td id="T_138ef_row0_col0" class="data row0 col0">0.236 ± 0.019</td>
+<th id="T_55500_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
+<td id="T_55500_row0_col0" class="data row0 col0">0.236 ± 0.019</td>
 </tr>
 <tr class="even">
-<th id="T_138ef_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
-<td id="T_138ef_row1_col0" class="data row1 col0">0.153 ± 0.016</td>
+<th id="T_55500_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
+<td id="T_55500_row1_col0" class="data row1 col0">0.153 ± 0.016</td>
 </tr>
 <tr class="odd">
-<th id="T_138ef_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
-<td id="T_138ef_row2_col0" class="data row2 col0">0.577 ± 0.022</td>
+<th id="T_55500_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
+<td id="T_55500_row2_col0" class="data row2 col0">0.577 ± 0.022</td>
 </tr>
 </tbody>
 </table>
@@ -2949,22 +2948,22 @@ Table&nbsp;7: Category fusion: Mean ± Monte Carlo SE
 </div>
 <div class="cell-output cell-output-display">
 <style type="text/css">
-#T_9bb5f_row0_col0, #T_9bb5f_row1_col0, #T_9bb5f_row2_col0 {
+#T_7db0c_row0_col0, #T_7db0c_row1_col0, #T_7db0c_row2_col0 {
   font-size: 0.85em;
 }
 </style>
 
-<div id="T_9bb5f" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
+<div id="T_7db0c" class="quarto-float quarto-figure quarto-figure-center anchored" data-quarto-postprocess="true">
 <figure class="quarto-float quarto-float-tbl figure">
-<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_9bb5f-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<figcaption class="quarto-float-caption-top quarto-float-caption quarto-float-tbl" id="T_7db0c-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
 Table&nbsp;8: Model complexity: Mean ± Monte Carlo SE
 </figcaption>
-<div aria-describedby="T_9bb5f-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
-<table id="T_9bb5f" class="caption-top table table-sm table-striped small">
+<div aria-describedby="T_7db0c-caption-0ceaefa1-69ba-4598-a22c-09a6ac19f8ca">
+<table id="T_7db0c" class="caption-top table table-sm table-striped small">
 <thead>
 <tr class="header">
 <th class="blank level0" data-quarto-table-cell-role="th">&nbsp;</th>
-<th id="T_9bb5f_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Dimension</th>
+<th id="T_7db0c_level0_col0" class="col_heading level0 col0" data-quarto-table-cell-role="th">Dimension</th>
 </tr>
 <tr class="even">
 <th class="index_name level0" data-quarto-table-cell-role="th">Method</th>
@@ -2973,16 +2972,16 @@ Table&nbsp;8: Model complexity: Mean ± Monte Carlo SE
 </thead>
 <tbody>
 <tr class="odd">
-<th id="T_9bb5f_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
-<td id="T_9bb5f_row0_col0" class="data row0 col0">64.3 ± 1.281</td>
+<th id="T_7db0c_level0_row0" class="row_heading level0 row0" data-quarto-table-cell-role="th">Lasso</th>
+<td id="T_7db0c_row0_col0" class="data row0 col0">64.3 ± 1.281</td>
 </tr>
 <tr class="even">
-<th id="T_9bb5f_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
-<td id="T_9bb5f_row1_col0" class="data row1 col0">94.8 ± 1.764</td>
+<th id="T_7db0c_level0_row1" class="row_heading level0 row1" data-quarto-table-cell-role="th">Fusion</th>
+<td id="T_7db0c_row1_col0" class="data row1 col0">94.8 ± 1.764</td>
 </tr>
 <tr class="odd">
-<th id="T_9bb5f_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
-<td id="T_9bb5f_row2_col0" class="data row2 col0">74.41 ± 1.804</td>
+<th id="T_7db0c_level0_row2" class="row_heading level0 row2" data-quarto-table-cell-role="th">Adaptive Ordinal Fusion</th>
+<td id="T_7db0c_row2_col0" class="data row2 col0">74.41 ± 1.804</td>
 </tr>
 </tbody>
 </table>
@@ -2993,7 +2992,7 @@ Table&nbsp;8: Model complexity: Mean ± Monte Carlo SE
 </div>
 <section id="predictive-performance-2" class="level4" data-number="7.5.1">
 <h4 data-number="7.5.1" class="anchored" data-anchor-id="predictive-performance-2"><span class="header-section-number">7.5.1</span> Predictive performance</h4>
-<div id="c67e9ca8" class="cell" data-execution_count="72">
+<div id="9e12be35" class="cell" data-execution_count="72">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb78"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb78-1"><a href="#cb78-1" aria-hidden="true" tabindex="-1"></a>plot_metric_boxplot(</span>
 <span id="cb78-2"><a href="#cb78-2" aria-hidden="true" tabindex="-1"></a>    results2,</span>
 <span id="cb78-3"><a href="#cb78-3" aria-hidden="true" tabindex="-1"></a>    metric<span class="op">=</span><span class="st">"ISE"</span>,</span>
@@ -3009,7 +3008,7 @@ Table&nbsp;8: Model complexity: Mean ± Monte Carlo SE
 </div>
 </div>
 <p>Lines show the average estimated curve of each category of <span class="math inline">\(X_1\)</span> (averaged over <span class="math inline">\(X_2\)</span> and <span class="math inline">\(X_3\)</span>); bands contain the middle 90% of replications.</p>
-<div id="c799fe9a" class="cell" data-execution_count="73">
+<div id="ba465d9f" class="cell" data-execution_count="73">
 <details class="code-fold">
 <summary>Code</summary>
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb79"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb79-1"><a href="#cb79-1" aria-hidden="true" tabindex="-1"></a><span class="kw">def</span> plot_x1_curves(results):</span>
@@ -3029,7 +3028,7 @@ Table&nbsp;8: Model complexity: Mean ± Monte Carlo SE
 <span id="cb79-15"><a href="#cb79-15" aria-hidden="true" tabindex="-1"></a>    plt.show()</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 </details>
 </div>
-<div id="d480876c" class="cell" data-execution_count="74">
+<div id="26074af7" class="cell" data-execution_count="74">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb80"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb80-1"><a href="#cb80-1" aria-hidden="true" tabindex="-1"></a>plot_x1_curves(results2)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>
@@ -3042,7 +3041,7 @@ Table&nbsp;8: Model complexity: Mean ± Monte Carlo SE
 </section>
 <section id="variable-selection-performance-2" class="level4" data-number="7.5.2">
 <h4 data-number="7.5.2" class="anchored" data-anchor-id="variable-selection-performance-2"><span class="header-section-number">7.5.2</span> Variable-selection performance</h4>
-<div id="5c0bbca7" class="cell" data-execution_count="75">
+<div id="c236db7f" class="cell" data-execution_count="75">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb81"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb81-1"><a href="#cb81-1" aria-hidden="true" tabindex="-1"></a>selection2 <span class="op">=</span> results2.groupby(<span class="st">"Method"</span>, sort<span class="op">=</span><span class="va">False</span>)[[<span class="ss">f"Select_</span><span class="sc">{</span>name<span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> name <span class="kw">in</span> LEVELS]].mean()</span>
 <span id="cb81-2"><a href="#cb81-2" aria-hidden="true" tabindex="-1"></a>selection2.columns <span class="op">=</span> [<span class="ss">f"</span><span class="sc">{</span>name<span class="sc">}</span><span class="ch">\n</span><span class="ss">Ideal: </span><span class="sc">{</span><span class="bu">int</span>(name <span class="kw">in</span> TRUE_ACTIVE2)<span class="sc">}</span><span class="ss">"</span> <span class="cf">for</span> name <span class="kw">in</span> LEVELS]</span>
 <span id="cb81-3"><a href="#cb81-3" aria-hidden="true" tabindex="-1"></a>plot_method_heatmap(selection2, <span class="st">"Simulation 2: Predictor-Specific Variable Selection"</span>,</span>
@@ -3059,7 +3058,7 @@ Table&nbsp;8: Model complexity: Mean ± Monte Carlo SE
 <section id="category-fusion-performance-2" class="level4" data-number="7.5.3">
 <h4 data-number="7.5.3" class="anchored" data-anchor-id="category-fusion-performance-2"><span class="header-section-number">7.5.3</span> Category-fusion performance</h4>
 <p>Because ARI for <span class="math inline">\(X_1\)</span> takes only three values, the co-fusion matrix shows the result more directly: the population fuses categories 1 and 2 and keeps category 3 separate.</p>
-<div id="a19d3090" class="cell" data-execution_count="76">
+<div id="d878688d" class="cell" data-execution_count="76">
 <div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb82"><pre class="sourceCode python code-with-copy"><code class="sourceCode python"><span id="cb82-1"><a href="#cb82-1" aria-hidden="true" tabindex="-1"></a>plot_cofusion_heatmaps(results2, variable<span class="op">=</span><span class="st">"X1"</span>, truth<span class="op">=</span>TRUE_PARTITIONS2)</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
 <div class="cell-output cell-output-display">
 <div>

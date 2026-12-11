@@ -11,12 +11,10 @@ tags:
 
 Regularization is an important component of statistical learning because it provides a mechanism for controlling model complexity beyond the conventional optimization of an empirical loss function.  However, when predictors are categorical, the notion of sparsity becomes complicated. A single categorical predictor requires several regression coefficients to represent its contribution to the conditional expectation. Consequently, the selection of individual coefficients does not reflect the selection of entire predictors. Furthermore, different categories of a predictor may have identical effects on the response. In this case, estimating a separate coefficient for each category introduces unnecessary complexity. @tutzRegularizedRegressionCategorical2016 distinguish between selecting categorical predictors and determining which of their categories need separate effects. These two problems motivate structured regularization penalties.
 
-The study consists of two simulations that share one set of estimation methods, one tuning rule and one evaluation framework. In Simulation 1 ($N = 200$), a single categorical predictor shifts the mean response. Simulation 2 ($N = 400$) adds a continuous predictor $X_4$ whose effect depends on one categorical predictor, so categories differ through curves rather than constants. Both simulations address the same two key questions:
+The study consists of two simulations that share one set of methodologies and evaluation. In Simulation 1 ($N = 200$), a single categorical predictor shifts the mean response. Simulation 2 ($N = 400$) adds a continuous predictor $X_4$ whose effect depends on one categorical predictor, so categories differ through curves rather than constants. Both simulations address the same two key questions:
 
 1. __Variable selection__. Can a method correctly identify which categorical predictors matter?
 2. __Category fusion__. Can a method correctly identify categories that have identical effects?
-
-Predictive performance is reported as a supporting measure: a method that recovers the structure should also estimate the regression function well, but good prediction alone does not imply correct structure. The methodology, computation and evaluation sections below are developed for Simulation 1. Simulation 2 reuses them and describes only what changes.
 
 ## Simulation 1: data generation mechanism
 
@@ -352,7 +350,6 @@ $$
 d^* = 1+ (1-1) + (4-1) + (1-1) = 4
 $$
 
-
 ### Penalized least-squares estimation
 
 Ordinary least squares (OLS) estimates the regression coefficients by minimizing
@@ -445,18 +442,6 @@ $$
 $$
 
 We use all pairwise differences because the examination does not specify an ordering of the categories. Although the true simulated clusters happen to consist of consecutive category labels, treating this as known ordinal structure would introduce an unnecessary advantage based on the population model.
-
-#### How the fusion penalty produces equal effects
-
-Consider two preliminary estimates $z_r$ and $z_s$ and the problem
-
-$$
-\min_{\beta_r, \beta_s} \frac{1}{2}[(\beta_r - z_r)^2 + (\beta_s - z_s)^2 ] + \lambda w |\beta_r - \beta_s|.
-$$
-
-Reparameterizing by the mean $m = (\beta_r + \beta_s)/2$ and the difference $d = \beta_r - \beta_s$ separates the objective into $(m-\overline z)^2 + \frac{1}{4}(d-\Delta)^2 +\lambda w|d|$, where $\overline z = (z_r+z_s)/2$ and $\Delta = z_r - z_s$. Hence $\hat m = \overline z$, and the difference solves a scalar lasso problem with solution $\hat d = \mathrm{sign}(\Delta)(|\Delta| - 2\lambda w)_{+}$. In particular, $|\Delta| \leq 2\lambda w$ implies $\hat \beta_r = \hat \beta_s = \overline z$: the two categories are fused.
-
-
 
 #### Difference-matrix representation
 
