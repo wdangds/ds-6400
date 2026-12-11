@@ -91,11 +91,7 @@ For Week 23 edits, render the chapter directly to execute the current source and
 quarto render weeks/23.qmd
 ```
 
-Week 23 reuses its saved simulation results in `weeks/categorical_simulation*_results.pkl`, so updating plots does not rerun the full simulations. Avoid `--use-freezer` when regenerating changed plots: frozen execution output can still contain the earlier plots and text. If you change the data generation, estimators, tuning settings, or seeds, deliberately refresh the simulation results:
-
-```bash
-REFRESH_WEEK23_SIMULATIONS=1 quarto render weeks/23.qmd
-```
+Week 23 runs both simulations directly and keeps their results in memory; it does not read or write saved simulation files. Rendering this chapter reruns the simulations. Avoid `--use-freezer` when regenerating changed plots: frozen execution output can still contain the earlier plots and text.
 
 This renders HTML by default. To build the PDF version separately:
 

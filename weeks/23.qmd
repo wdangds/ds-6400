@@ -68,10 +68,8 @@ import pandas as pd
 import matplotlib.pyplot as plt
 import cvxpy as cp
 import warnings
-import os
 
 from itertools import combinations
-from pathlib import Path
 from sklearn.model_selection import KFold
 from sklearn.metrics import adjusted_rand_score
 ```
@@ -83,7 +81,6 @@ N_TEST = 2000
 N_FOLDS = 5
 
 SEED = 6400
-REFRESH_WEEK23_SIMULATIONS = os.getenv("REFRESH_WEEK23_SIMULATIONS") == "1"
 
 LEVELS = {"X1": 3,
           "X2": 10,
@@ -409,9 +406,7 @@ $$
 \hat \beta_{j2} = \ldots = \hat \beta_{j K_j} = 0.
 $$
 
-Therefore, a single nonzero coefficient is sufficient to retain an otherwise irrelevant categorical predictor. Furthermore, the ordinary lasso does not encourage $\hat \beta_{jr} = \hat \beta_{js} \neq 0$. This limitation makes it a natural baseline for determining whether structured fusion penalties improve recovery of categorical effects. See [lasso regression](10.qmd) for the soft-thresholding mechanism that produces exact zeros.
-
-
+Therefore, a single nonzero coefficient is sufficient to retain an otherwise irrelevant categorical predictor. Furthermore, the ordinary lasso does not encourage $\hat \beta_{jr} = \hat \beta_{js} \neq 0$. This limitation makes it a baseline for determining whether structured fusion penalties improve recovery of categorical effects. See [lasso regression](10.qmd) for the soft-thresholding mechanism that produces exact zeros.
 
 #### Computational implementation
 
@@ -1330,16 +1325,11 @@ $$
 convex optimization solves.
 
 ```{python}
-if REFRESH_WEEK23_SIMULATIONS or not Path("categorical_simulation_results.pkl").is_file():
-    results = run_simulation_parallel(datasets,
-         METHODS,
-         n_jobs=4,
-         seed=SEED + 1)
-    results.to_pickle("categorical_simulation_results.pkl")
-```
-
-```{python}
-results = pd.read_pickle("categorical_simulation_results.pkl")
+results = run_simulation_parallel(
+    datasets,
+    METHODS,
+    n_jobs=N_JOBS,
+    seed=SEED + 1)
 ```
 ### Monte Carlo estimation and uncertainty
 
@@ -1953,13 +1943,7 @@ def run_simulation2(datasets, methods, n_jobs=N_JOBS, seed=SEED + 3):
 ```
 
 ```{python}
-if REFRESH_WEEK23_SIMULATIONS or not Path("categorical_simulation2_results.pkl").is_file():
-    results2 = run_simulation2(datasets2, METHODS, seed=SEED + 3)
-    results2.to_pickle("categorical_simulation2_results.pkl")
-```
-
-```{python}
-results2 = pd.read_pickle("categorical_simulation2_results.pkl")
+results2 = run_simulation2(datasets2, METHODS, seed=SEED + 3)
 ```
 
 ### Results
